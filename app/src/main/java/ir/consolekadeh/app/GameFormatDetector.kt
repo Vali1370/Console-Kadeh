@@ -6,7 +6,7 @@ enum class ConsoleSystem(val title: String) {
     UNKNOWN("ناشناخته")
 }
 
-data class DetectedGame(val name: String, val system: ConsoleSystem, val extension: String, val uri: String)
+data class DetectedGame(\n    val name: String, val system: ConsoleSystem, val extension: String, val uri: String,\n    val discUris: List<String> = listOf(uri)\n)
 
 object GameFormatDetector {
     private val extensions = mapOf(
