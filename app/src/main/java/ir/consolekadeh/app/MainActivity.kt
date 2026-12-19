@@ -96,7 +96,13 @@ class MainActivity : ComponentActivity() {
                 dir.listFiles().forEach { file ->
                     if (file.isDirectory) walk(file)
                     else if (file.isFile) {
-                        val fileName = file.name ?: ""\n                        val headerSystem = readHeader(file.uri)?.let {\n                            GameFormatDetector.detectFromHeader(fileName, it)\n                        }\n                        val system = headerSystem ?: GameFormatDetector.detectByExtension(fileName)
+                        val fileName = file.name ?: ""
+                        val headerSystem = if (GameFormatDetector.candidates(fileName).isNotEmpty()) {
+                            readHeader(file.uri)?.let {
+                                GameFormatDetector.detectFromHeader(fileName, it)
+                            }
+                        } else null
+                        val system = headerSystem ?: GameFormatDetector.detectByExtension(fileName)
                         // Keep ambiguous supported formats (for example ISO/CHD) in the library.
                         // Their exact console can be resolved later using headers or user selection.
                         if (system != ConsoleSystem.UNKNOWN ||
