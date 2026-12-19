@@ -2,8 +2,11 @@ package ir.consolekadeh.app
 
 object DiscGrouping {
     private val discPattern = Regex(
-        """(?i)(?:[._ -]|\()(?:disc|disk|cd)[._ -]*([0-9]+)\)?$"""
+        """(?i)[._ -]*\\(?\\s*(?:disc|disk|cd)[._ -]*([0-9]+)\\)?$"""
     )
+
+    private fun baseTitle(name: String): String =
+        discPattern.replace(name, "").trim().trimEnd('(', ' ', '.', '-', '_')
 
     fun groupCueDiscs(
         games: List<DetectedGame>,
@@ -13,17 +16,12 @@ object DiscGrouping {
         val otherGames = games.filterNot { it.extension.equals("CUE", true) }.toMutableList()
         val groups = cueGames.groupBy { game ->
             val parent = parentByUri[game.uri].orEmpty()
-            val title = GameFormatDetector.cleanTitle(game.name)
-                .lowercase()
-                .replace(Regex("\\s+"), " ")
-                .trim()
-            "$parent|$title"
+            "$parent|${baseTitle(game.name).lowercase().replace(Regex("\\s+"), " ").trim()}"
         }
 
         groups.values.forEach { group ->
             val indexed = group.mapNotNull { game ->
-                val match = discPattern.find(game.name)
-                val number = match?.groupValues?.getOrNull(1)?.toIntOrNull()
+                val number = discPattern.find(game.name)?.groupValues?.getOrNull(1)?.toIntOrNull()
                 if (number == null) null else number to game
             }.sortedBy { it.first }
 
@@ -31,7 +29,7 @@ object DiscGrouping {
                 val ordered = indexed.map { it.second }
                 val first = ordered.first()
                 otherGames += first.copy(
-                    name = GameFormatDetector.cleanTitle(first.name),
+                    name = baseTitle(first.name),
                     discUris = ordered.map { it.uri }
                 )
             } else {
