@@ -8,6 +8,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
@@ -31,6 +32,12 @@ interface GameDao {
 
     @Query("DELETE FROM games")
     suspend fun deleteAll()
+
+    @Transaction
+    suspend fun replaceLibrary(games: List<GameEntity>) {
+        deleteAll()
+        replaceAll(games)
+    }
 }
 
 @Database(entities = [GameEntity::class], version = 2, exportSchema = false)
