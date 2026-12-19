@@ -72,6 +72,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // Read only the small prefix needed for format signatures; never load the game image itself.
+    private fun readHeader(uri: Uri): ByteArray? = runCatching {
+        contentResolver.openInputStream(uri)?.use { input ->
+            val buffer = ByteArray(0x104)
+            var offset = 0
+            while (offset < buffer.size) {
+                val count = input.read(buffer, offset, buffer.size - offset)
+                if (count <= 0) break
+                offset += count
+            }
+            if (offset == 0) null else buffer.copyOf(offset)
+        }
+    }.getOrNull()
+
     private fun scanFolder(uri: Uri) {
         scanning = true
         scanned.clear()
@@ -82,7 +96,7 @@ class MainActivity : ComponentActivity() {
                 dir.listFiles().forEach { file ->
                     if (file.isDirectory) walk(file)
                     else if (file.isFile) {
-                        val system = GameFormatDetector.detectByExtension(file.name ?: "")
+                        val fileName = file.name ?: ""\n                        val headerSystem = readHeader(file.uri)?.let {\n                            GameFormatDetector.detectFromHeader(fileName, it)\n                        }\n                        val system = headerSystem ?: GameFormatDetector.detectByExtension(fileName)
                         // Keep ambiguous supported formats (for example ISO/CHD) in the library.
                         // Their exact console can be resolved later using headers or user selection.
                         if (system != ConsoleSystem.UNKNOWN ||
