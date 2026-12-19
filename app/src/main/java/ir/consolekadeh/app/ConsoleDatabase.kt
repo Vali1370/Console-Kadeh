@@ -19,7 +19,8 @@ data class GameEntity(
     val name: String,
     val system: String,
     val extension: String,
-    @ColumnInfo(defaultValue = "''") val discUris: String = ""
+    @ColumnInfo(defaultValue = "''") val discUris: String = "",
+    val coverUri: String? = null
 )
 
 @Dao
@@ -33,6 +34,9 @@ interface GameDao {
     @Query("DELETE FROM games")
     suspend fun deleteAll()
 
+    @Query("UPDATE games SET coverUri = :coverUri WHERE uri = :gameUri")
+    suspend fun updateCover(gameUri: String, coverUri: String?)
+
     @Transaction
     suspend fun replaceLibrary(games: List<GameEntity>) {
         deleteAll()
@@ -40,11 +44,17 @@ interface GameDao {
     }
 }
 
-@Database(entities = [GameEntity::class], version = 2, exportSchema = false)
+@Database(entities = [GameEntity::class], version = 3, exportSchema = false)
 abstract class ConsoleDatabase : RoomDatabase() {
     abstract fun gameDao(): GameDao
 
     companion object {
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE games ADD COLUMN coverUri TEXT")
+            }
+        }
+
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE games ADD COLUMN discUris TEXT NOT NULL DEFAULT ''")
