@@ -47,9 +47,8 @@ object GameFormatDetector {
         )
         if (n64Magic.any { hasBytes(0, it) }) return ConsoleSystem.N64
 
-        // Sony PSP/P​​BP container signature.
-        if (hasBytes(0, intArrayOf(0x00, 0x50, 0x42, 0x50))) return ConsoleSystem.PSP
-
+        // PBP can contain either PSP software or a PS1 title; its signature
+        // alone cannot safely identify which console it belongs to.
         // Nintendo Switch XCI header and PFS0-based package marker.
         if (hasBytes(0x100, intArrayOf(0x48, 0x45, 0x41, 0x44))) return ConsoleSystem.SWITCH
         if (hasBytes(0, intArrayOf(0x50, 0x46, 0x53, 0x30)) &&
