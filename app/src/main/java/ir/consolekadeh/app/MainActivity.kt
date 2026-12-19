@@ -60,7 +60,10 @@ class MainActivity : ComponentActivity() {
                     if (file.isDirectory) walk(file)
                     else if (file.isFile) {
                         val system = GameFormatDetector.detectByExtension(file.name ?: "")
-                        if (system != ConsoleSystem.UNKNOWN) {
+                        // Keep ambiguous supported formats (for example ISO/CHD) in the library.
+                        // Their exact console can be resolved later using headers or user selection.
+                        if (system != ConsoleSystem.UNKNOWN ||
+                            GameFormatDetector.candidates(file.name ?: "").isNotEmpty()) {
                             found += DetectedGame(
                                 GameFormatDetector.cleanTitle(file.name ?: "بازی بدون نام"),
                                 system, file.name?.substringAfterLast('.', "")?.uppercase() ?: "",
