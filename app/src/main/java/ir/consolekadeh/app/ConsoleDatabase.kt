@@ -8,13 +8,16 @@ import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Entity(tableName = "games")
 data class GameEntity(
     @PrimaryKey val uri: String,
     val name: String,
     val system: String,
-    val extension: String
+    val extension: String,
+    val discUris: String = ""
 )
 
 @Dao
@@ -29,7 +32,15 @@ interface GameDao {
     suspend fun deleteAll()
 }
 
-@Database(entities = [GameEntity::class], version = 1, exportSchema = false)
+@Database(entities = [GameEntity::class], version = 2, exportSchema = false)
 abstract class ConsoleDatabase : RoomDatabase() {
     abstract fun gameDao(): GameDao
+
+    companion object {
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE games ADD COLUMN discUris TEXT NOT NULL DEFAULT ''")
+            }
+        }
+    }
 }
