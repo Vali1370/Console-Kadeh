@@ -2,7 +2,7 @@ package ir.consolekadeh.app
 
 object DiscGrouping {
     private val discPattern = Regex(
-        """(?i)(?:[._ -]|\\()(?:disc|disk|cd)[._ -]*([0-9]+)\\)?$"""
+        """(?i)(?:[._ -]|\()(?:disc|disk|cd)[._ -]*([0-9]+)\)?$"""
     )
 
     fun groupCueDiscs(
