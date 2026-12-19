@@ -25,8 +25,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.lifecycleScope
+import androidx.room.Room
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val Bg = Color(0xFF0B1020)
 private val Panel = Color(0xFF151E32)
@@ -36,9 +38,16 @@ class MainActivity : ComponentActivity() {
     private val scanned = mutableStateListOf<DetectedGame>()
     private var scanning by mutableStateOf(false)
     private var selectedFolder by mutableStateOf("هنوز پوشه‌ای انتخاب نشده")
+    private val database by lazy {
+        Room.databaseBuilder(applicationContext, ConsoleDatabase::class.java, "console-kadeh.db").build()
+    }
+    private val preferences by lazy {
+        getSharedPreferences("console_kadeh_settings", MODE_PRIVATE)
+    }
     private val picker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         uri?.let {
             contentResolver.takePersistableUriPermission(it, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            preferences.edit().putString("library_tree_uri", it.toString()).apply()
             selectedFolder = it.lastPathSegment ?: "پوشه انتخاب‌شده"
             scanFolder(it)
         }
@@ -47,6 +56,20 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent { ConsoleKadehScreen(scanned, scanning, selectedFolder, { picker.launch(null) }) }
+        lifecycleScope.launch(Dispatchers.IO) {
+            val cached = database.gameDao().getAll().mapNotNull { entity ->
+                val system = runCatching { ConsoleSystem.valueOf(entity.system) }.getOrNull()
+                system?.let { DetectedGame(entity.name, it, entity.extension, entity.uri) }
+            }
+            withContext(Dispatchers.Main) { scanned.clear(); scanned.addAll(cached) }
+            val savedTree = preferences.getString("library_tree_uri", null)?.let(Uri::parse)
+            if (savedTree != null) {
+                withContext(Dispatchers.Main) {
+                    selectedFolder = savedTree.lastPathSegment ?: "پوشه ذخیره‌شده"
+                }
+                runCatching { scanFolder(savedTree) }
+            }
+        }
     }
 
     private fun scanFolder(uri: Uri) {
@@ -73,10 +96,20 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            if (root != null) walk(root)
-            launch(Dispatchers.Main) {
-                scanned.addAll(found.distinctBy { it.uri })
-                scanning = false
+            try {
+                if (root != null) walk(root)
+                val unique = found.distinctBy { it.uri }
+                database.gameDao().deleteAll()
+                database.gameDao().replaceAll(unique.map { game ->
+                    GameEntity(game.uri, game.name, game.system.name, game.extension)
+                })
+                withContext(Dispatchers.Main) {
+                    scanned.clear()
+                    scanned.addAll(unique)
+                    scanning = false
+                }
+            } catch (_: Exception) {
+                withContext(Dispatchers.Main) { scanning = false }
             }
         }
     }
