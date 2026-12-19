@@ -88,15 +88,27 @@ class MainActivity : ComponentActivity() {
 
     private fun openGameWithInstalledApp(uriString: String) {
         val uri = Uri.parse(uriString)
+        // Most Android emulator file handlers register application/octet-stream.
+        // Keep the content URI and its temporary read grant; never copy or upload game data.
         val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "*/*")
+            setDataAndType(uri, "application/octet-stream")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             clipData = ClipData.newRawUri("game file", uri)
         }
         try {
             startActivity(Intent.createChooser(intent, "انتخاب شبیه‌ساز"))
         } catch (_: android.content.ActivityNotFoundException) {
-            Toast.makeText(this, "برنامه سازگار برای باز کردن این فایل پیدا نشد.", Toast.LENGTH_LONG).show()
+            // A few apps register only wildcard MIME handlers.
+            val fallback = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "*/*")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                clipData = ClipData.newRawUri("game file", uri)
+            }
+            try {
+                startActivity(Intent.createChooser(fallback, "انتخاب شبیه‌ساز"))
+            } catch (_: android.content.ActivityNotFoundException) {
+                Toast.makeText(this, "برنامه سازگار برای باز کردن این فایل پیدا نشد.", Toast.LENGTH_LONG).show()
+            }
         } catch (_: Exception) {
             Toast.makeText(this, "امکان باز کردن فایل وجود ندارد.", Toast.LENGTH_LONG).show()
         }
