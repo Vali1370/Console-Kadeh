@@ -1,5 +1,6 @@
 package ir.consolekadeh.app
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -17,7 +18,7 @@ data class GameEntity(
     val name: String,
     val system: String,
     val extension: String,
-    val discUris: String = ""
+    @ColumnInfo(defaultValue = "''") val discUris: String = ""
 )
 
 @Dao
