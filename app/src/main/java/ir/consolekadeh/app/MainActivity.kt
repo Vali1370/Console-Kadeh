@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -23,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -122,10 +124,15 @@ private fun ConsoleKadehScreen(
                     leadingIcon = { Icon(Icons.Default.Search, null) }, singleLine = true
                 )
                 Spacer(Modifier.height(12.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    FilterChip(selected == null, { selected = null }, label = { Text("همه") })
-                    listOf(ConsoleSystem.PS1, ConsoleSystem.PS2, ConsoleSystem.N64, ConsoleSystem.PSP,
-                        ConsoleSystem.GAMECUBE, ConsoleSystem.WII, ConsoleSystem.SWITCH).forEach { system ->
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    item {
+                        FilterChip(selected == null, { selected = null }, label = { Text("همه") })
+                    }
+                    items(listOf(ConsoleSystem.PS1, ConsoleSystem.PS2, ConsoleSystem.N64, ConsoleSystem.PSP,
+                        ConsoleSystem.GAMECUBE, ConsoleSystem.WII, ConsoleSystem.SWITCH)) { system ->
                         FilterChip(selected == system, { selected = system }, label = { Text(system.name) })
                     }
                 }
