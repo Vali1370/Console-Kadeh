@@ -39,7 +39,9 @@ class MainActivity : ComponentActivity() {
     private var scanning by mutableStateOf(false)
     private var selectedFolder by mutableStateOf("هنوز پوشه‌ای انتخاب نشده")
     private val database by lazy {
-        Room.databaseBuilder(applicationContext, ConsoleDatabase::class.java, "console-kadeh.db").build()
+        Room.databaseBuilder(applicationContext, ConsoleDatabase::class.java, "console-kadeh.db")
+            .addMigrations(ConsoleDatabase.MIGRATION_1_2)
+            .build()
     }
     private val preferences by lazy {
         getSharedPreferences("console_kadeh_settings", MODE_PRIVATE)
@@ -59,7 +61,10 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch(Dispatchers.IO) {
             val cached = database.gameDao().getAll().mapNotNull { entity ->
                 val system = runCatching { ConsoleSystem.valueOf(entity.system) }.getOrNull()
-                system?.let { DetectedGame(entity.name, it, entity.extension, entity.uri) }
+                system?.let {
+                    val discs = entity.discUris.split("\n").filter { value -> value.isNotBlank() }.ifEmpty { listOf(entity.uri) }
+                    DetectedGame(entity.name, it, entity.extension, entity.uri, discs)
+                }
             }
             withContext(Dispatchers.Main) { scanned.clear(); scanned.addAll(cached) }
             val savedTree = preferences.getString("library_tree_uri", null)?.let(Uri::parse)
@@ -92,6 +97,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch(Dispatchers.IO) {
             val root = DocumentFile.fromTreeUri(this@MainActivity, uri)
             val found = mutableListOf<DetectedGame>()
+            val cueParentByUri = mutableMapOf<String, String>()
             fun readCueReferences(cue: DocumentFile): Set<String> {
                 val text = runCatching {
                     contentResolver.openInputStream(cue.uri)?.use { input ->
@@ -140,16 +146,19 @@ class MainActivity : ComponentActivity() {
                                 GameFormatDetector.cleanTitle(fileName),
                                 system, extension.uppercase(), file.uri.toString()
                             )
+                            if (extension == "cue") {
+                                cueParentByUri[file.uri.toString()] = dir.uri.toString()
+                            }
                         }
                     }
                 }
             }
             try {
                 if (root != null) walk(root)
-                val unique = found.distinctBy { it.uri }
+                val unique = DiscGrouping.groupCueDiscs(found.distinctBy { it.uri }, cueParentByUri)
                 database.gameDao().deleteAll()
                 database.gameDao().replaceAll(unique.map { game ->
-                    GameEntity(game.uri, game.name, game.system.name, game.extension)
+                    GameEntity(game.uri, game.name, game.system.name, game.extension, game.discUris.joinToString("\n"))
                 })
                 withContext(Dispatchers.Main) {
                     scanned.clear()
@@ -230,7 +239,7 @@ private fun ConsoleKadehScreen(
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(game.name, fontWeight = FontWeight.SemiBold)
-                                    Text(game.system.title + " • " + game.extension, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                    Text(game.system.title + " • " + game.extension + if (game.discUris.size > 1) " • ${game.discUris.size} دیسک" else "", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
