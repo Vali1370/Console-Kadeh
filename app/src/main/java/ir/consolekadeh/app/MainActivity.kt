@@ -140,7 +140,6 @@ class MainActivity : ComponentActivity() {
 
     private fun scanFolder(uri: Uri) {
         scanning = true
-        scanned.clear()
         lifecycleScope.launch(Dispatchers.IO) {
             val root = DocumentFile.fromTreeUri(this@MainActivity, uri)
             val found = mutableListOf<DetectedGame>()
@@ -204,8 +203,7 @@ class MainActivity : ComponentActivity() {
             try {
                 if (root != null) walk(root)
                 val unique = DiscGrouping.groupCueDiscs(found.distinctBy { it.uri }, cueParentByUri)
-                database.gameDao().deleteAll()
-                database.gameDao().replaceAll(unique.map { game ->
+                database.gameDao().replaceLibrary(unique.map { game ->
                     GameEntity(game.uri, game.name, game.system.name, game.extension, game.discUris.joinToString("\n"))
                 })
                 withContext(Dispatchers.Main) {
@@ -214,7 +212,10 @@ class MainActivity : ComponentActivity() {
                     scanning = false
                 }
             } catch (_: Exception) {
-                withContext(Dispatchers.Main) { scanning = false }
+                withContext(Dispatchers.Main) {
+                    scanning = false
+                    Toast.makeText(this@MainActivity, "اسکن کامل نشد؛ کتابخانه قبلی حفظ شد.", Toast.LENGTH_LONG).show()
+                }
             }
         }
     }
