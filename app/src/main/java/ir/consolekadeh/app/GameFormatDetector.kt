@@ -26,6 +26,42 @@ object GameFormatDetector {
         "nsz" to setOf(ConsoleSystem.SWITCH), "xcz" to setOf(ConsoleSystem.SWITCH)
     )
 
+    /**
+     * Returns a console only when a known binary signature is present.
+     * A null result means that the header is inconclusive; callers should fall back
+     * to extension/name hints rather than guessing.
+     */
+    fun detectFromHeader(fileName: String, header: ByteArray): ConsoleSystem? {
+        fun hasBytes(offset: Int, signature: IntArray): Boolean {
+            if (offset < 0 || header.size < offset + signature.size) return false
+            return signature.indices.all { i ->
+                (header[offset + i].toInt() and 0xFF) == signature[i]
+            }
+        }
+
+        // Nintendo 64 ROM byte orders: big-endian, byte-swapped and word-swapped.
+        val n64Magic = listOf(
+            intArrayOf(0x80, 0x37, 0x12, 0x40),
+            intArrayOf(0x37, 0x80, 0x40, 0x12),
+            intArrayOf(0x40, 0x12, 0x37, 0x80)
+        )
+        if (n64Magic.any { hasBytes(0, it) }) return ConsoleSystem.N64
+
+        // Sony PSP/P​​BP container signature.
+        if (hasBytes(0, intArrayOf(0x00, 0x50, 0x42, 0x50))) return ConsoleSystem.PSP
+
+        // Nintendo Switch XCI header and PFS0-based package marker.
+        if (hasBytes(0x100, intArrayOf(0x48, 0x45, 0x41, 0x44))) return ConsoleSystem.SWITCH
+        if (hasBytes(0, intArrayOf(0x50, 0x46, 0x53, 0x30)) &&
+            fileName.substringAfterLast('.', "").lowercase() in setOf("nsp", "nsz")) {
+            return ConsoleSystem.SWITCH
+        }
+
+        // CHD is a generic compressed-disc container, not a console identifier.
+        // GameCube/Wii disc magic is shared and is intentionally not guessed here.
+        return null
+    }
+
     fun candidates(fileName: String): Set<ConsoleSystem> {
         val ext = fileName.substringAfterLast('.', "").lowercase()
         return extensions[ext].orEmpty()
