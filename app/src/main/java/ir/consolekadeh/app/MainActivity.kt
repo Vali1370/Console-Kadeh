@@ -64,6 +64,7 @@ class MainActivity : ComponentActivity() {
             ConsoleKadehScreen(
                 scanned, scanning, selectedFolder,
                 { picker.launch(null) },
+                { rescanSavedFolder() },
                 { uri -> openGameWithInstalledApp(uri) }
             )
         }
@@ -83,6 +84,15 @@ class MainActivity : ComponentActivity() {
                 }
                 runCatching { scanFolder(savedTree) }
             }
+        }
+    }
+
+    private fun rescanSavedFolder() {
+        val savedTree = preferences.getString("library_tree_uri", null)?.let(Uri::parse)
+        if (savedTree == null) {
+            Toast.makeText(this, "ابتدا پوشه بازی‌ها را انتخاب کنید.", Toast.LENGTH_SHORT).show()
+        } else {
+            scanFolder(savedTree)
         }
     }
 
@@ -213,7 +223,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun ConsoleKadehScreen(
     games: List<DetectedGame>, scanning: Boolean, folder: String,
-    onPick: () -> Unit, onOpenDisc: (String) -> Unit
+    onPick: () -> Unit, onRescan: () -> Unit, onOpenDisc: (String) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var selectedGame by remember { mutableStateOf<DetectedGame?>(null) }
@@ -243,10 +253,17 @@ private fun ConsoleKadehScreen(
                         Text("${games.size} بازی شناسایی‌شده", color = Accent, style = MaterialTheme.typography.headlineMedium)
                         Text(folder, color = Color.LightGray, style = MaterialTheme.typography.bodySmall, maxLines = 1)
                         Spacer(Modifier.height(12.dp))
-                        Button(onClick = onPick, modifier = Modifier.fillMaxWidth()) {
-                            Icon(Icons.Default.FolderOpen, null)
-                            Spacer(Modifier.width(8.dp))
-                            Text("انتخاب پوشه و اسکن بازی‌ها")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = onPick, modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Default.FolderOpen, null)
+                                Spacer(Modifier.width(6.dp))
+                                Text("انتخاب پوشه")
+                            }
+                            OutlinedButton(onClick = onRescan, modifier = Modifier.weight(1f), enabled = !scanning) {
+                                Icon(Icons.Default.Search, null)
+                                Spacer(Modifier.width(6.dp))
+                                Text("اسکن مجدد")
+                            }
                         }
                     }
                 }
