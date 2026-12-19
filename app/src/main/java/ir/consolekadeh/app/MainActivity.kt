@@ -115,7 +115,7 @@ class MainActivity : ComponentActivity() {
                 val referencedBinNames = children
                     .filter { it.isFile && it.name?.substringAfterLast('.', "")?.equals("cue", true) == true }
                     .flatMap { readCueReferences(it).toList() }
-                    .map { it.substringAfterLast('/').substringAfterLast('\\\\').lowercase() }
+                    .map { it.replace('\\', '/').substringAfterLast('/').lowercase() }
                     .toSet()
 
                 children.forEach { file ->
