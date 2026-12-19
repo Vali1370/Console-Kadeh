@@ -1,0 +1,154 @@
+package ir.consolekadeh.app
+
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Gamepad
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.documentfile.provider.DocumentFile
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+private val Bg = Color(0xFF0B1020)
+private val Panel = Color(0xFF151E32)
+private val Accent = Color(0xFF7C5CFC)
+
+class MainActivity : ComponentActivity() {
+    private val scanned = mutableStateListOf<DetectedGame>()
+    private var scanning by mutableStateOf(false)
+    private var selectedFolder by mutableStateOf("هنوز پوشه‌ای انتخاب نشده")
+    private val picker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
+        uri?.let {
+            contentResolver.takePersistableUriPermission(it, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            selectedFolder = it.lastPathSegment ?: "پوشه انتخاب‌شده"
+            scanFolder(it)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { ConsoleKadehScreen(scanned, scanning, selectedFolder, { picker.launch(null) }) }
+    }
+
+    private fun scanFolder(uri: Uri) {
+        scanning = true
+        scanned.clear()
+        lifecycleScope.launch(Dispatchers.IO) {
+            val root = DocumentFile.fromTreeUri(this@MainActivity, uri)
+            val found = mutableListOf<DetectedGame>()
+            fun walk(dir: DocumentFile) {
+                dir.listFiles().forEach { file ->
+                    if (file.isDirectory) walk(file)
+                    else if (file.isFile) {
+                        val system = GameFormatDetector.detectByExtension(file.name ?: "")
+                        if (system != ConsoleSystem.UNKNOWN) {
+                            found += DetectedGame(
+                                GameFormatDetector.cleanTitle(file.name ?: "بازی بدون نام"),
+                                system, file.name?.substringAfterLast('.', "")?.uppercase() ?: "",
+                                file.uri.toString()
+                            )
+                        }
+                    }
+                }
+            }
+            if (root != null) walk(root)
+            launch(Dispatchers.Main) {
+                scanned.addAll(found.distinctBy { it.uri })
+                scanning = false
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConsoleKadehScreen(
+    games: List<DetectedGame>, scanning: Boolean, folder: String, onPick: () -> Unit
+) {
+    var query by remember { mutableStateOf("") }
+    var selected by remember { mutableStateOf<ConsoleSystem?>(null) }
+    val visible = games.filter {
+        (selected == null || it.system == selected) &&
+        it.name.contains(query, true)
+    }
+    MaterialTheme(colorScheme = darkColorScheme(
+        primary = Accent, background = Bg, surface = Panel,
+        onBackground = Color.White, onSurface = Color.White
+    )) {
+        Scaffold(containerColor = Bg) { padding ->
+            Column(Modifier.fillMaxSize().padding(padding).padding(18.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Gamepad, null, tint = Accent, modifier = Modifier.size(34.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text("کنسول کده", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+                        Text("کتابخانه هوشمند بازی‌های کنسولی", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                Spacer(Modifier.height(20.dp))
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text("کتابخانه بازی‌ها", style = MaterialTheme.typography.titleMedium)
+                        Text("${games.size} بازی شناسایی‌شده", color = Accent, style = MaterialTheme.typography.headlineMedium)
+                        Text(folder, color = Color.LightGray, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                        Spacer(Modifier.height(12.dp))
+                        Button(onClick = onPick, modifier = Modifier.fillMaxWidth()) {
+                            Icon(Icons.Default.FolderOpen, null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("انتخاب پوشه و اسکن بازی‌ها")
+                        }
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                OutlinedTextField(
+                    value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("جستجوی نام بازی") },
+                    leadingIcon = { Icon(Icons.Default.Search, null) }, singleLine = true
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    FilterChip(selected == null, { selected = null }, label = { Text("همه") })
+                    listOf(ConsoleSystem.PS1, ConsoleSystem.PS2, ConsoleSystem.N64, ConsoleSystem.PSP,
+                        ConsoleSystem.GAMECUBE, ConsoleSystem.WII, ConsoleSystem.SWITCH).forEach { system ->
+                        FilterChip(selected == system, { selected = system }, label = { Text(system.name) })
+                    }
+                }
+                if (scanning) LinearProgressIndicator(Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(visible) { game ->
+                        Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Gamepad, null, tint = Accent, modifier = Modifier.size(30.dp))
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(game.name, fontWeight = FontWeight.SemiBold)
+                                    Text(game.system.title + " • " + game.extension, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
+                    if (visible.isEmpty() && !scanning) item {
+                        Text("هنوز بازی‌ای پیدا نشده است. یک پوشه حاوی فایل‌های بازی انتخاب کنید.", color = Color.LightGray, modifier = Modifier.padding(16.dp))
+                    }
+                }
+            }
+        }
+    }
+}
