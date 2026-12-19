@@ -8,7 +8,8 @@ enum class ConsoleSystem(val title: String) {
 
 data class DetectedGame(
     val name: String, val system: ConsoleSystem, val extension: String, val uri: String,
-    val discUris: List<String> = listOf(uri)
+    val discUris: List<String> = listOf(uri),
+    val coverUri: String? = null
 )
 
 object GameFormatDetector {
