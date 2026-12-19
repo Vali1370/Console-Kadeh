@@ -92,25 +92,53 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch(Dispatchers.IO) {
             val root = DocumentFile.fromTreeUri(this@MainActivity, uri)
             val found = mutableListOf<DetectedGame>()
+            fun readCueReferences(cue: DocumentFile): Set<String> {
+                val text = runCatching {
+                    contentResolver.openInputStream(cue.uri)?.use { input ->
+                        val output = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(4096)
+                        var total = 0
+                        while (total < 1024 * 1024) {
+                            val count = input.read(buffer, 0, minOf(buffer.size, 1024 * 1024 - total))
+                            if (count <= 0) break
+                            output.write(buffer, 0, count)
+                            total += count
+                        }
+                        output.toString(Charsets.UTF_8.name())
+                    }
+                }.getOrNull() ?: return emptySet()
+                return CueSheetParser.referencedFiles(text)
+            }
+
             fun walk(dir: DocumentFile) {
-                dir.listFiles().forEach { file ->
+                val children = dir.listFiles()
+                val referencedBinNames = children
+                    .filter { it.isFile && it.name?.substringAfterLast('.', "")?.equals("cue", true) == true }
+                    .flatMap { readCueReferences(it).toList() }
+                    .map { it.substringAfterLast('/').substringAfterLast('\\\\').lowercase() }
+                    .toSet()
+
+                children.forEach { file ->
                     if (file.isDirectory) walk(file)
                     else if (file.isFile) {
                         val fileName = file.name ?: ""
+                        val extension = fileName.substringAfterLast('.', "").lowercase()
+                        // A BIN is hidden only when a sibling CUE explicitly references it.
+                        // Unreferenced BIN files remain visible so scanning never loses user files.
+                        if (extension == "bin" && fileName.lowercase() in referencedBinNames) {
+                            return@forEach
+                        }
                         val headerSystem = if (GameFormatDetector.candidates(fileName).isNotEmpty()) {
                             readHeader(file.uri)?.let {
                                 GameFormatDetector.detectFromHeader(fileName, it)
                             }
                         } else null
                         val system = headerSystem ?: GameFormatDetector.detectByExtension(fileName)
-                        // Keep ambiguous supported formats (for example ISO/CHD) in the library.
-                        // Their exact console can be resolved later using headers or user selection.
                         if (system != ConsoleSystem.UNKNOWN ||
-                            GameFormatDetector.candidates(file.name ?: "").isNotEmpty()) {
+                            GameFormatDetector.candidates(fileName).isNotEmpty()) {
                             found += DetectedGame(
-                                GameFormatDetector.cleanTitle(file.name ?: "بازی بدون نام"),
-                                system, file.name?.substringAfterLast('.', "")?.uppercase() ?: "",
-                                file.uri.toString()
+                                GameFormatDetector.cleanTitle(fileName),
+                                system, extension.uppercase(), file.uri.toString()
                             )
                         }
                     }
