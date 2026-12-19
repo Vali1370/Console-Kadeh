@@ -143,7 +143,8 @@ class MainActivity : ComponentActivity() {
                         if (system != ConsoleSystem.UNKNOWN ||
                             GameFormatDetector.candidates(fileName).isNotEmpty()) {
                             found += DetectedGame(
-                                GameFormatDetector.cleanTitle(fileName),
+                                if (extension == "cue") fileName.substringBeforeLast('.', fileName)
+                                else GameFormatDetector.cleanTitle(fileName),
                                 system, extension.uppercase(), file.uri.toString()
                             )
                             if (extension == "cue") {
