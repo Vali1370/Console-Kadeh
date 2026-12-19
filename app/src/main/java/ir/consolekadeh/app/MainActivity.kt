@@ -19,6 +19,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Gamepad
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Image
+import coil.compose.AsyncImage
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -43,11 +45,26 @@ class MainActivity : ComponentActivity() {
     private var selectedFolder by mutableStateOf("هنوز پوشه‌ای انتخاب نشده")
     private val database by lazy {
         Room.databaseBuilder(applicationContext, ConsoleDatabase::class.java, "console-kadeh.db")
-            .addMigrations(ConsoleDatabase.MIGRATION_1_2)
+            .addMigrations(ConsoleDatabase.MIGRATION_1_2, ConsoleDatabase.MIGRATION_2_3)
             .build()
     }
     private val preferences by lazy {
         getSharedPreferences("console_kadeh_settings", MODE_PRIVATE)
+    }
+    private var selectedCoverTarget by mutableStateOf<String?>(null)
+    private val coverPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        val gameUri = selectedCoverTarget
+        if (uri != null && gameUri != null) {
+            runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            lifecycleScope.launch(Dispatchers.IO) {
+                database.gameDao().updateCover(gameUri, uri.toString())
+                withContext(Dispatchers.Main) {
+                    val index = scanned.indexOfFirst { it.uri == gameUri }
+                    if (index >= 0) scanned[index] = scanned[index].copy(coverUri = uri.toString())
+                }
+            }
+        }
+        selectedCoverTarget = null
     }
     private val picker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         uri?.let {
@@ -65,7 +82,8 @@ class MainActivity : ComponentActivity() {
                 scanned, scanning, selectedFolder,
                 { picker.launch(null) },
                 { rescanSavedFolder() },
-                { uri -> openGameWithInstalledApp(uri) }
+                { uri -> openGameWithInstalledApp(uri) },
+                { gameUri -> selectedCoverTarget = gameUri; coverPicker.launch(arrayOf("image/*")) }
             )
         }
         lifecycleScope.launch(Dispatchers.IO) {
@@ -73,7 +91,7 @@ class MainActivity : ComponentActivity() {
                 val system = runCatching { ConsoleSystem.valueOf(entity.system) }.getOrNull()
                 system?.let {
                     val discs = entity.discUris.split("\n").filter { value -> value.isNotBlank() }.ifEmpty { listOf(entity.uri) }
-                    DetectedGame(entity.name, it, entity.extension, entity.uri, discs)
+                    DetectedGame(entity.name, it, entity.extension, entity.uri, discs, entity.coverUri)
                 }
             }
             withContext(Dispatchers.Main) { scanned.clear(); scanned.addAll(cached) }
@@ -203,12 +221,14 @@ class MainActivity : ComponentActivity() {
             try {
                 if (root != null) walk(root)
                 val unique = DiscGrouping.groupCueDiscs(found.distinctBy { it.uri }, cueParentByUri)
-                database.gameDao().replaceLibrary(unique.map { game ->
-                    GameEntity(game.uri, game.name, game.system.name, game.extension, game.discUris.joinToString("\n"))
+                val previousCovers = database.gameDao().getAll().associate { it.uri to it.coverUri }
+                val withCovers = unique.map { game -> game.copy(coverUri = previousCovers[game.uri]) }
+                database.gameDao().replaceLibrary(withCovers.map { game ->
+                    GameEntity(game.uri, game.name, game.system.name, game.extension, game.discUris.joinToString("\n"), game.coverUri)
                 })
                 withContext(Dispatchers.Main) {
                     scanned.clear()
-                    scanned.addAll(unique)
+                    scanned.addAll(withCovers)
                     scanning = false
                 }
             } catch (_: Exception) {
@@ -224,7 +244,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun ConsoleKadehScreen(
     games: List<DetectedGame>, scanning: Boolean, folder: String,
-    onPick: () -> Unit, onRescan: () -> Unit, onOpenDisc: (String) -> Unit
+    onPick: () -> Unit, onRescan: () -> Unit, onOpenDisc: (String) -> Unit,
+    onChooseCover: (String) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var selectedGame by remember { mutableStateOf<DetectedGame?>(null) }
@@ -296,7 +317,11 @@ private fun ConsoleKadehScreen(
                             colors = CardDefaults.cardColors(containerColor = Panel)
                         ) {
                             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Gamepad, null, tint = Accent, modifier = Modifier.size(30.dp))
+                                if (game.coverUri != null) {
+                                    AsyncImage(model = game.coverUri, contentDescription = "کاور ${game.name}", modifier = Modifier.size(width = 64.dp, height = 84.dp))
+                                } else {
+                                    Icon(Icons.Default.Gamepad, null, tint = Accent, modifier = Modifier.size(30.dp))
+                                }
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(game.name, fontWeight = FontWeight.SemiBold)
@@ -317,7 +342,15 @@ private fun ConsoleKadehScreen(
                 title = { Text(game.name) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (game.coverUri != null) {
+                            AsyncImage(model = game.coverUri, contentDescription = "کاور ${game.name}", modifier = Modifier.fillMaxWidth().height(170.dp))
+                        }
                         Text(game.system.title + " • " + game.extension)
+                        OutlinedButton(onClick = { onChooseCover(game.uri) }, modifier = Modifier.fillMaxWidth()) {
+                            Icon(Icons.Default.Image, null)
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (game.coverUri == null) "انتخاب تصویر کاور" else "تغییر تصویر کاور")
+                        }
                         Text(if (game.discUris.size > 1) "این بازی ${game.discUris.size} دیسک دارد." else "فایل بازی آماده ارسال به برنامه سازگار است.")
                         game.discUris.forEachIndexed { index, uri ->
                             OutlinedButton(
