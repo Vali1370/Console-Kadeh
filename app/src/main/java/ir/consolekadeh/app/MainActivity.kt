@@ -288,13 +288,13 @@ private fun ConsoleKadehScreen(
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(game.system.title + " • " + game.extension)
-                        Text(if (game.discUris.size > 1) "این بازی \${game.discUris.size} دیسک دارد." else "فایل بازی آماده ارسال به برنامه سازگار است.")
+                        Text(if (game.discUris.size > 1) "این بازی ${game.discUris.size} دیسک دارد." else "فایل بازی آماده ارسال به برنامه سازگار است.")
                         game.discUris.forEachIndexed { index, uri ->
                             OutlinedButton(
                                 onClick = { selectedGame = null; onOpenDisc(uri) },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text(if (game.discUris.size > 1) "باز کردن دیسک \${index + 1}" else "باز کردن با شبیه‌ساز")
+                                Text(if (game.discUris.size > 1) "باز کردن دیسک ${index + 1}" else "باز کردن با شبیه‌ساز")
                             }
                         }
                     }
