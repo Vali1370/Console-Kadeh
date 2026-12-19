@@ -1,7 +1,10 @@
 package ir.consolekadeh.app
 
+import android.content.ClipData
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -57,7 +60,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { ConsoleKadehScreen(scanned, scanning, selectedFolder, { picker.launch(null) }) }
+        setContent {
+            ConsoleKadehScreen(
+                scanned, scanning, selectedFolder,
+                { picker.launch(null) },
+                { uri -> openGameWithInstalledApp(uri) }
+            )
+        }
         lifecycleScope.launch(Dispatchers.IO) {
             val cached = database.gameDao().getAll().mapNotNull { entity ->
                 val system = runCatching { ConsoleSystem.valueOf(entity.system) }.getOrNull()
@@ -74,6 +83,22 @@ class MainActivity : ComponentActivity() {
                 }
                 runCatching { scanFolder(savedTree) }
             }
+        }
+    }
+
+    private fun openGameWithInstalledApp(uriString: String) {
+        val uri = Uri.parse(uriString)
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "*/*")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            clipData = ClipData.newRawUri("game file", uri)
+        }
+        try {
+            startActivity(Intent.createChooser(intent, "انتخاب شبیه‌ساز"))
+        } catch (_: android.content.ActivityNotFoundException) {
+            Toast.makeText(this, "برنامه سازگار برای باز کردن این فایل پیدا نشد.", Toast.LENGTH_LONG).show()
+        } catch (_: Exception) {
+            Toast.makeText(this, "امکان باز کردن فایل وجود ندارد.", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -175,9 +200,11 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun ConsoleKadehScreen(
-    games: List<DetectedGame>, scanning: Boolean, folder: String, onPick: () -> Unit
+    games: List<DetectedGame>, scanning: Boolean, folder: String,
+    onPick: () -> Unit, onOpenDisc: (String) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
+    var selectedGame by remember { mutableStateOf<DetectedGame?>(null) }
     var selected by remember { mutableStateOf<ConsoleSystem?>(null) }
     val visible = games.filter {
         (selected == null || it.system == selected) &&
@@ -234,7 +261,10 @@ private fun ConsoleKadehScreen(
                 Spacer(Modifier.height(8.dp))
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(visible) { game ->
-                        Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                        Card(
+                            modifier = Modifier.clickable { selectedGame = game },
+                            colors = CardDefaults.cardColors(containerColor = Panel)
+                        ) {
                             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Default.Gamepad, null, tint = Accent, modifier = Modifier.size(30.dp))
                                 Spacer(Modifier.width(12.dp))
@@ -250,6 +280,30 @@ private fun ConsoleKadehScreen(
                     }
                 }
             }
+        }
+        selectedGame?.let { game ->
+            AlertDialog(
+                onDismissRequest = { selectedGame = null },
+                title = { Text(game.name) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(game.system.title + " • " + game.extension)
+                        Text(if (game.discUris.size > 1) "این بازی \${game.discUris.size} دیسک دارد." else "فایل بازی آماده ارسال به برنامه سازگار است.")
+                        game.discUris.forEachIndexed { index, uri ->
+                            OutlinedButton(
+                                onClick = { selectedGame = null; onOpenDisc(uri) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(if (game.discUris.size > 1) "باز کردن دیسک \${index + 1}" else "باز کردن با شبیه‌ساز")
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { selectedGame = null }) { Text("بستن") }
+                },
+                containerColor = Panel
+            )
         }
     }
 }
