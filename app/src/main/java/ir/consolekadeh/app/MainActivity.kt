@@ -52,6 +52,9 @@ class MainActivity : ComponentActivity() {
         getSharedPreferences("console_kadeh_settings", MODE_PRIVATE)
     }
     private var selectedCoverTarget by mutableStateOf<String?>(null)
+    private var coverCandidates by mutableStateOf<List<CoverCandidate>>(emptyList())
+    private var coverSearching by mutableStateOf(false)
+    private var coverSearchError by mutableStateOf<String?>(null)
     private val coverPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         val gameUri = selectedCoverTarget
         if (uri != null && gameUri != null) {
@@ -83,7 +86,10 @@ class MainActivity : ComponentActivity() {
                 { picker.launch(null) },
                 { rescanSavedFolder() },
                 { uri -> openGameWithInstalledApp(uri) },
-                { gameUri -> selectedCoverTarget = gameUri; coverPicker.launch(arrayOf("image/*")) }
+                { gameUri -> selectedCoverTarget = gameUri; coverPicker.launch(arrayOf("image/*")) },
+                { gameUri, name -> searchOnlineCovers(gameUri, name) },
+                { candidate -> saveOnlineCover(candidate) },
+                { coverCandidates = emptyList(); coverSearchError = null }
             )
         }
         lifecycleScope.launch(Dispatchers.IO) {
@@ -101,6 +107,46 @@ class MainActivity : ComponentActivity() {
                     selectedFolder = savedTree.lastPathSegment ?: "پوشه ذخیره‌شده"
                 }
                 runCatching { scanFolder(savedTree) }
+            }
+        }
+    }
+
+
+    private fun searchOnlineCovers(gameUri: String, gameName: String) {
+        selectedCoverTarget = gameUri
+        coverCandidates = emptyList()
+        coverSearchError = null
+        coverSearching = true
+        lifecycleScope.launch {
+            try {
+                val results = GameCoverRepository.search(gameName)
+                coverCandidates = results
+                if (results.isEmpty()) coverSearchError = "تصویر مناسبی پیدا نشد. می‌توانی نام بازی را با عنوان انگلیسی جستجو کنی."
+            } catch (_: Exception) {
+                coverSearchError = "دریافت تصاویر ممکن نشد. اتصال اینترنت را بررسی کن."
+            } finally {
+                coverSearching = false
+            }
+        }
+    }
+
+    private fun saveOnlineCover(candidate: CoverCandidate) {
+        val gameUri = selectedCoverTarget ?: return
+        lifecycleScope.launch {
+            try {
+                val localUri = GameCoverRepository.download(this@MainActivity, candidate)
+                withContext(Dispatchers.IO) {
+                    database.gameDao().updateCover(gameUri, localUri)
+                }
+                withContext(Dispatchers.Main) {
+                    val index = scanned.indexOfFirst { it.uri == gameUri }
+                    if (index >= 0) scanned[index] = scanned[index].copy(coverUri = localUri)
+                    coverCandidates = emptyList()
+                    coverSearchError = null
+                    Toast.makeText(this@MainActivity, "کاور روی گوشی ذخیره شد.", Toast.LENGTH_SHORT).show()
+                }
+            } catch (_: Exception) {
+                Toast.makeText(this@MainActivity, "ذخیره کاور انجام نشد؛ دوباره تلاش کن.", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -245,7 +291,10 @@ class MainActivity : ComponentActivity() {
 private fun ConsoleKadehScreen(
     games: List<DetectedGame>, scanning: Boolean, folder: String,
     onPick: () -> Unit, onRescan: () -> Unit, onOpenDisc: (String) -> Unit,
-    onChooseCover: (String) -> Unit
+    onChooseCover: (String) -> Unit,
+    onSearchCover: (String, String) -> Unit,
+    onSelectOnlineCover: (CoverCandidate) -> Unit,
+    onDismissCoverSearch: () -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var selectedGame by remember { mutableStateOf<DetectedGame?>(null) }
@@ -349,7 +398,12 @@ private fun ConsoleKadehScreen(
                         OutlinedButton(onClick = { onChooseCover(game.uri) }, modifier = Modifier.fillMaxWidth()) {
                             Icon(Icons.Default.Image, null)
                             Spacer(Modifier.width(6.dp))
-                            Text(if (game.coverUri == null) "انتخاب تصویر کاور" else "تغییر تصویر کاور")
+                            Text(if (game.coverUri == null) "انتخاب تصویر از گوشی" else "تغییر تصویر کاور")
+                        }
+                        OutlinedButton(onClick = { onSearchCover(game.uri, game.name) }, modifier = Modifier.fillMaxWidth()) {
+                            Icon(Icons.Default.Search, null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("جستجوی کاور در اینترنت")
                         }
                         Text(if (game.discUris.size > 1) "این بازی ${game.discUris.size} دیسک دارد." else "فایل بازی آماده ارسال به برنامه سازگار است.")
                         game.discUris.forEachIndexed { index, uri ->
@@ -364,6 +418,49 @@ private fun ConsoleKadehScreen(
                 },
                 confirmButton = {
                     TextButton(onClick = { selectedGame = null }) { Text("بستن") }
+                },
+                containerColor = Panel
+            )
+        }
+        if (coverSearching || coverCandidates.isNotEmpty() || coverSearchError != null) {
+            AlertDialog(
+                onDismissRequest = onDismissCoverSearch,
+                title = { Text("انتخاب کاور بازی") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (coverSearching) {
+                            CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
+                            Text("در حال جستجوی تصاویر…")
+                        }
+                        coverSearchError?.let { Text(it, color = Color.LightGray) }
+                        LazyColumn(
+                            modifier = Modifier.heightIn(max = 360.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(coverCandidates) { candidate ->
+                                Card(
+                                    modifier = Modifier.fillMaxWidth().clickable { onSelectOnlineCover(candidate) },
+                                    colors = CardDefaults.cardColors(containerColor = Panel)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        AsyncImage(
+                                            model = candidate.imageUrl,
+                                            contentDescription = candidate.title,
+                                            modifier = Modifier.size(width = 68.dp, height = 88.dp)
+                                        )
+                                        Spacer(Modifier.width(10.dp))
+                                        Text(candidate.title, color = Color.White)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = onDismissCoverSearch) { Text("بستن") }
                 },
                 containerColor = Panel
             )
