@@ -83,6 +83,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             ConsoleKadehScreen(
                 scanned, scanning, selectedFolder,
+                coverSearching, coverCandidates, coverSearchError,
                 { picker.launch(null) },
                 { rescanSavedFolder() },
                 { uri -> openGameWithInstalledApp(uri) },
@@ -290,6 +291,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun ConsoleKadehScreen(
     games: List<DetectedGame>, scanning: Boolean, folder: String,
+    coverSearching: Boolean, coverCandidates: List<CoverCandidate>, coverSearchError: String?,
     onPick: () -> Unit, onRescan: () -> Unit, onOpenDisc: (String) -> Unit,
     onChooseCover: (String) -> Unit,
     onSearchCover: (String, String) -> Unit,
