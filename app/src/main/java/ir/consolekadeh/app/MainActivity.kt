@@ -120,7 +120,8 @@ class MainActivity : ComponentActivity() {
         coverSearching = true
         lifecycleScope.launch {
             try {
-                val results = GameCoverRepository.search(gameName)
+                val consoleTitle = scanned.firstOrNull { it.uri == gameUri }?.system?.title.orEmpty()
+                val results = GameCoverRepository.search(gameName, consoleTitle)
                 coverCandidates = results
                 if (results.isEmpty()) coverSearchError = "تصویر مناسبی پیدا نشد. می‌توانی نام بازی را با عنوان انگلیسی جستجو کنی."
             } catch (_: Exception) {
