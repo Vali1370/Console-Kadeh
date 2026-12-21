@@ -392,7 +392,39 @@ private fun ConsoleKadehScreen(
                         }
                     }
                     if (visible.isEmpty() && !scanning) item {
-                        Text("هنوز بازی‌ای پیدا نشده است. یک پوشه حاوی فایل‌های بازی انتخاب کنید.", color = Color.LightGray, modifier = Modifier.padding(16.dp))
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                if (games.isEmpty()) Icons.Default.FolderOpen else Icons.Default.Search,
+                                contentDescription = null,
+                                tint = Accent,
+                                modifier = Modifier.size(42.dp)
+                            )
+                            if (games.isEmpty()) {
+                                Text("کتابخانه هنوز خالی است", fontWeight = FontWeight.Bold)
+                                Text(
+                                    "برای شروع، پوشه‌ای را انتخاب کن که فایل‌های بازی در آن قرار دارند.",
+                                    color = Color.LightGray
+                                )
+                                Button(onClick = onPick) {
+                                    Icon(Icons.Default.FolderOpen, contentDescription = null)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("انتخاب پوشه بازی‌ها")
+                                }
+                            } else {
+                                Text("بازی‌ای با این مشخصات پیدا نشد", fontWeight = FontWeight.Bold)
+                                Text(
+                                    "عبارت جستجو یا فیلتر کنسول را تغییر بده، یا همه فیلترها را پاک کن.",
+                                    color = Color.LightGray
+                                )
+                                OutlinedButton(onClick = { query = ""; selected = null }) {
+                                    Text("پاک کردن جستجو و فیلتر")
+                                }
+                            }
+                        }
                     }
                 }
             }
