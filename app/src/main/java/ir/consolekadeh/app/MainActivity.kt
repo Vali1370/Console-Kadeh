@@ -45,7 +45,7 @@ class MainActivity : ComponentActivity() {
     private var selectedFolder by mutableStateOf("هنوز پوشه‌ای انتخاب نشده")
     private val database by lazy {
         Room.databaseBuilder(applicationContext, ConsoleDatabase::class.java, "console-kadeh.db")
-            .addMigrations(ConsoleDatabase.MIGRATION_1_2, ConsoleDatabase.MIGRATION_2_3)
+            .addMigrations(ConsoleDatabase.MIGRATION_1_2, ConsoleDatabase.MIGRATION_2_3, ConsoleDatabase.MIGRATION_3_4)
             .build()
     }
     private val preferences by lazy {
@@ -91,7 +91,8 @@ class MainActivity : ComponentActivity() {
                 { gameUri -> selectedCoverTarget = gameUri; coverPicker.launch(arrayOf("image/*")) },
                 { gameUri, name -> searchOnlineCovers(gameUri, name) },
                 { candidate -> saveOnlineCover(candidate) },
-                { coverCandidates = emptyList(); coverSearchError = null }
+                { coverCandidates = emptyList(); coverSearchError = null },
+                { uri, favorite -> setFavorite(uri, favorite) }
             )
         }
         lifecycleScope.launch(Dispatchers.IO) {
@@ -99,7 +100,7 @@ class MainActivity : ComponentActivity() {
                 val system = runCatching { ConsoleSystem.valueOf(entity.system) }.getOrNull()
                 system?.let {
                     val discs = entity.discUris.split("\n").filter { value -> value.isNotBlank() }.ifEmpty { listOf(entity.uri) }
-                    DetectedGame(entity.name, it, entity.extension, entity.uri, discs, entity.coverUri)
+                    DetectedGame(entity.name, it, entity.extension, entity.uri, discs, entity.coverUri, entity.favorite)
                 }
             }
             withContext(Dispatchers.Main) { scanned.clear(); scanned.addAll(cached) }
@@ -150,6 +151,16 @@ class MainActivity : ComponentActivity() {
                 }
             } catch (_: Exception) {
                 Toast.makeText(this@MainActivity, "ذخیره کاور انجام نشد؛ دوباره تلاش کن.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun setFavorite(gameUri: String, favorite: Boolean) {
+        lifecycleScope.launch(Dispatchers.IO) {
+            database.gameDao().updateFavorite(gameUri, favorite)
+            withContext(Dispatchers.Main) {
+                val index = scanned.indexOfFirst { it.uri == gameUri }
+                if (index >= 0) scanned[index] = scanned[index].copy(favorite = favorite)
             }
         }
     }
@@ -284,8 +295,11 @@ class MainActivity : ComponentActivity() {
             try {
                 if (root != null) walk(root)
                 val unique = DiscGrouping.groupCueDiscs(found.distinctBy { it.uri }, cueParentByUri)
-                val previousCovers = database.gameDao().getAll().associate { it.uri to it.coverUri }
-                val withCovers = unique.map { game -> game.copy(coverUri = previousCovers[game.uri]) }
+                val previousGames = database.gameDao().getAll().associateBy { it.uri }
+                val withCovers = unique.map { game ->
+                    val previous = previousGames[game.uri]
+                    game.copy(coverUri = previous?.coverUri, favorite = previous?.favorite ?: false)
+                }
                 database.gameDao().replaceLibrary(withCovers.map { game ->
                     GameEntity(game.uri, game.name, game.system.name, game.extension, game.discUris.joinToString("\n"), game.coverUri)
                 })
@@ -313,13 +327,16 @@ private fun ConsoleKadehScreen(
     onChooseCover: (String) -> Unit,
     onSearchCover: (String, String) -> Unit,
     onSelectOnlineCover: (CoverCandidate) -> Unit,
-    onDismissCoverSearch: () -> Unit
+    onDismissCoverSearch: () -> Unit,
+    onToggleFavorite: (String, Boolean) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var selectedGame by remember { mutableStateOf<DetectedGame?>(null) }
     var selected by remember { mutableStateOf<ConsoleSystem?>(null) }
+    var favoritesOnly by remember { mutableStateOf(false) }
     val visible = games.filter {
         (selected == null || it.system == selected) &&
+        (!favoritesOnly || it.favorite) &&
         it.name.contains(query, true)
     }
     MaterialTheme(colorScheme = darkColorScheme(
@@ -391,6 +408,13 @@ private fun ConsoleKadehScreen(
                         )
                     }
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    FilterChip(
+                        selected = favoritesOnly,
+                        onClick = { favoritesOnly = !favoritesOnly },
+                        label = { Text("⭐ علاقه‌مندی‌ها (${games.count { it.favorite }})") }
+                    )
+                }
                 if (scanning) LinearProgressIndicator(Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -410,6 +434,7 @@ private fun ConsoleKadehScreen(
                                     Text(game.name, fontWeight = FontWeight.SemiBold)
                                     Text(game.system.title + " • " + game.extension + if (game.discUris.size > 1) " • ${game.discUris.size} دیسک" else "", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                                 }
+                                Text(if (game.favorite) "⭐" else "☆", modifier = Modifier.clickable { onToggleFavorite(game.uri, !game.favorite) }.padding(8.dp), style = MaterialTheme.typography.titleLarge)
                             }
                         }
                     }
@@ -461,6 +486,12 @@ private fun ConsoleKadehScreen(
                             AsyncImage(model = game.coverUri, contentDescription = "کاور ${game.name}", modifier = Modifier.fillMaxWidth().height(170.dp))
                         }
                         Text(game.system.title + " • " + game.extension)
+                        OutlinedButton(
+                            onClick = { onToggleFavorite(game.uri, !game.favorite); selectedGame = game.copy(favorite = !game.favorite) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (game.favorite) "⭐ حذف از علاقه‌مندی‌ها" else "☆ افزودن به علاقه‌مندی‌ها")
+                        }
                         if (game.discUris.size <= 1) {
                             Text(onFileInfo(game.uri), color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                         }
