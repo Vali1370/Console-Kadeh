@@ -345,7 +345,13 @@ private fun ConsoleKadehScreen(
                 OutlinedTextField(
                     value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
                     placeholder = { Text("جستجوی نام بازی") },
-                    leadingIcon = { Icon(Icons.Default.Search, null) }, singleLine = true
+                    leadingIcon = { Icon(Icons.Default.Search, null) },
+                    trailingIcon = {
+                        if (query.isNotEmpty()) {
+                            TextButton(onClick = { query = "" }) { Text("پاک‌کردن") }
+                        }
+                    },
+                    singleLine = true
                 )
                 Spacer(Modifier.height(12.dp))
                 LazyRow(
