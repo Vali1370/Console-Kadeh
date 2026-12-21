@@ -353,11 +353,20 @@ private fun ConsoleKadehScreen(
                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     item {
-                        FilterChip(selected == null, { selected = null }, label = { Text("همه") })
+                        FilterChip(
+                            selected == null,
+                            { selected = null },
+                            label = { Text("همه (${games.size})") }
+                        )
                     }
                     items(listOf(ConsoleSystem.PS1, ConsoleSystem.PS2, ConsoleSystem.N64, ConsoleSystem.PSP,
                         ConsoleSystem.GAMECUBE, ConsoleSystem.WII, ConsoleSystem.SWITCH)) { system ->
-                        FilterChip(selected == system, { selected = system }, label = { Text(system.name) })
+                        val systemCount = games.count { it.system == system }
+                        FilterChip(
+                            selected == system,
+                            { selected = system },
+                            label = { Text("${system.title} ($systemCount)") }
+                        )
                     }
                 }
                 if (scanning) LinearProgressIndicator(Modifier.fillMaxWidth())
