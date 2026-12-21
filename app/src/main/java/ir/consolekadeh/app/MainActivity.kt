@@ -87,6 +87,7 @@ class MainActivity : ComponentActivity() {
                 { picker.launch(null) },
                 { rescanSavedFolder() },
                 { uri -> openGameWithInstalledApp(uri) },
+                { uri -> getFileInfo(uri) },
                 { gameUri -> selectedCoverTarget = gameUri; coverPicker.launch(arrayOf("image/*")) },
                 { gameUri, name -> searchOnlineCovers(gameUri, name) },
                 { candidate -> saveOnlineCover(candidate) },
@@ -160,6 +161,20 @@ class MainActivity : ComponentActivity() {
         } else {
             scanFolder(savedTree)
         }
+    }
+
+    private fun getFileInfo(uriString: String): String {
+        val document = DocumentFile.fromSingleUri(this, Uri.parse(uriString))
+        val name = document?.name ?: "نامشخص"
+        val bytes = document?.length() ?: 0L
+        val size = when {
+            bytes <= 0L -> "حجم نامشخص"
+            bytes >= 1024L * 1024L * 1024L -> String.format(java.util.Locale.US, "%.2f GB", bytes / (1024.0 * 1024.0 * 1024.0))
+            bytes >= 1024L * 1024L -> String.format(java.util.Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
+            bytes >= 1024L -> String.format(java.util.Locale.US, "%.1f KB", bytes / 1024.0)
+            else -> "$bytes B"
+        }
+        return "نام فایل: $name\\nحجم: $size"
     }
 
     private fun openGameWithInstalledApp(uriString: String) {
@@ -294,6 +309,7 @@ private fun ConsoleKadehScreen(
     games: List<DetectedGame>, scanning: Boolean, folder: String,
     coverSearching: Boolean, coverCandidates: List<CoverCandidate>, coverSearchError: String?,
     onPick: () -> Unit, onRescan: () -> Unit, onOpenDisc: (String) -> Unit,
+    onFileInfo: (String) -> String,
     onChooseCover: (String) -> Unit,
     onSearchCover: (String, String) -> Unit,
     onSelectOnlineCover: (CoverCandidate) -> Unit,
@@ -445,6 +461,7 @@ private fun ConsoleKadehScreen(
                             AsyncImage(model = game.coverUri, contentDescription = "کاور ${game.name}", modifier = Modifier.fillMaxWidth().height(170.dp))
                         }
                         Text(game.system.title + " • " + game.extension)
+                        Text(onFileInfo(game.uri), color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                         OutlinedButton(onClick = { onChooseCover(game.uri) }, modifier = Modifier.fillMaxWidth()) {
                             Icon(Icons.Default.Image, null)
                             Spacer(Modifier.width(6.dp))
