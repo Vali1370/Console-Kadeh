@@ -469,7 +469,7 @@ private fun ConsoleKadehScreen(
                             Spacer(Modifier.width(6.dp))
                             Text(if (game.coverUri == null) "انتخاب تصویر از گوشی" else "تغییر تصویر کاور")
                         }
-                        OutlinedButton(onClick = { onSearchCover(game.uri, game.name) }, modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(onClick = { onSearchCover(game.uri, game.name); selectedGame = null }, modifier = Modifier.fillMaxWidth()) {
                             Icon(Icons.Default.Search, null)
                             Spacer(Modifier.width(6.dp))
                             Text("جستجوی کاور در اینترنت")
