@@ -301,7 +301,7 @@ class MainActivity : ComponentActivity() {
                     game.copy(coverUri = previous?.coverUri, favorite = previous?.favorite ?: false)
                 }
                 database.gameDao().replaceLibrary(withCovers.map { game ->
-                    GameEntity(game.uri, game.name, game.system.name, game.extension, game.discUris.joinToString("\n"), game.coverUri)
+                    GameEntity(game.uri, game.name, game.system.name, game.extension, game.discUris.joinToString("\n"), game.coverUri, game.favorite)
                 })
                 withContext(Dispatchers.Main) {
                     scanned.clear()
