@@ -461,7 +461,9 @@ private fun ConsoleKadehScreen(
                             AsyncImage(model = game.coverUri, contentDescription = "کاور ${game.name}", modifier = Modifier.fillMaxWidth().height(170.dp))
                         }
                         Text(game.system.title + " • " + game.extension)
-                        Text(onFileInfo(game.uri), color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                        if (game.discUris.size <= 1) {
+                            Text(onFileInfo(game.uri), color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                        }
                         OutlinedButton(onClick = { onChooseCover(game.uri) }, modifier = Modifier.fillMaxWidth()) {
                             Icon(Icons.Default.Image, null)
                             Spacer(Modifier.width(6.dp))
