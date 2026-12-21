@@ -13,8 +13,11 @@ import java.net.URLEncoder
 data class CoverCandidate(val title: String, val imageUrl: String)
 
 object GameCoverRepository {
-    suspend fun search(title: String): List<CoverCandidate> = withContext(Dispatchers.IO) {
-        val query = URLEncoder.encode(title, "UTF-8")
+    private const val MAX_COVER_BYTES = 10L * 1024L * 1024L
+
+    suspend fun search(title: String, console: String): List<CoverCandidate> = withContext(Dispatchers.IO) {
+        val searchText = "$title $console video game cover".trim()
+        val query = URLEncoder.encode(searchText, "UTF-8")
         val endpoint = "https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=$query&gsrlimit=8&prop=pageimages&piprop=thumbnail&pithumbsize=600&format=json"
         val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
@@ -50,13 +53,35 @@ object GameCoverRepository {
             setRequestProperty("User-Agent", "ConsoleKadehAndroid/1.0")
         }
         try {
-            val type = connection.contentType.orEmpty()
+            val type = connection.contentType.orEmpty().substringBefore(';').trim().lowercase()
             if (!type.startsWith("image/")) error("پاسخ سرور تصویر معتبر نیست.")
+            val declaredLength = connection.contentLengthLong
+            if (declaredLength > MAX_COVER_BYTES) error("حجم تصویر بیش از ۱۰ مگابایت است.")
             val directory = File(context.filesDir, "game_covers").apply { mkdirs() }
             val safeName = candidate.imageUrl.hashCode().toUInt().toString(16) + ".img"
             val destination = File(directory, safeName)
-            connection.inputStream.use { input ->
-                destination.outputStream().use { output -> input.copyTo(output) }
+            val temporary = File(directory, safeName + ".part")
+            try {
+                connection.inputStream.use { input ->
+                    temporary.outputStream().use { output ->
+                        val buffer = ByteArray(8192)
+                        var total = 0L
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            if (total > MAX_COVER_BYTES) error("حجم تصویر بیش از ۱۰ مگابایت است.")
+                            output.write(buffer, 0, count)
+                        }
+                    }
+                }
+                if (!temporary.renameTo(destination)) {
+                    temporary.copyTo(destination, overwrite = true)
+                    temporary.delete()
+                }
+            } catch (error: Exception) {
+                temporary.delete()
+                throw error
             }
             Uri.fromFile(destination).toString()
         } finally {
