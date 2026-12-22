@@ -166,7 +166,8 @@ class MainActivity : ComponentActivity() {
                 { loadLibraryStats() },
                 { uris, favorite -> setFavoritesBulk(uris, favorite) },
                 { uris -> removeGamesBulk(uris) },
-                { uris -> shareSelectedGames(uris) }
+                { uris -> shareSelectedGames(uris) },
+                { uris -> exportSelectedGamesCsv(uris) }
             )
         }
         lifecycleScope.launch(Dispatchers.IO) {
@@ -304,6 +305,27 @@ class MainActivity : ComponentActivity() {
     }
 
 
+
+    private fun exportSelectedGamesCsv(uris: List<String>) {
+        val selected = scanned.filter { it.uri in uris }
+        if (selected.isEmpty()) {
+            Toast.makeText(this, "بازی‌ای برای خروجی گرفتن انتخاب نشده است.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val rows = mutableListOf("Game,Console,Format,Disc count,Favorite")
+        selected.sortedWith(compareBy<DetectedGame> { it.system.title }.thenBy { it.name.lowercase() }).forEach { game ->
+            val fields = listOf(
+                game.name,
+                game.system.title,
+                game.extension,
+                game.discUris.size.toString(),
+                if (game.favorite) "yes" else "no"
+            )
+            rows += fields.joinToString(",") { csvEscape(it) }
+        }
+        pendingCsvExport = rows.joinToString("\r\n")
+        csvExporter.launch("console-kadeh-selected-games.csv")
+    }
 
     private fun dismissLibraryStats() {
         libraryStatsJob?.cancel()
@@ -740,7 +762,8 @@ private fun ConsoleKadehScreen(
     onLoadLibraryStats: () -> Unit,
     onBulkFavorite: (List<String>, Boolean) -> Unit,
     onBulkRemove: (List<String>) -> Unit,
-    onBulkShare: (List<String>) -> Unit
+    onBulkShare: (List<String>) -> Unit,
+    onBulkExportCsv: (List<String>) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var confirmCleanupCovers by remember { mutableStateOf(false) }
@@ -949,6 +972,11 @@ private fun ConsoleKadehScreen(
                         Icon(Icons.Default.Share, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
                         Text("اشتراک‌گذاری انتخاب‌شده‌ها")
+                    }
+                    OutlinedButton(onClick = { onBulkExportCsv(selectedGameUris.toList()) }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.FileDownload, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("خروجی CSV از بازی‌های انتخاب‌شده")
                     }
                     OutlinedButton(onClick = { confirmBulkRemove = true }, modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
