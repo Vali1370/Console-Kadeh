@@ -32,6 +32,9 @@ interface GameDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun replaceAll(games: List<GameEntity>)
 
+    @Query("DELETE FROM games WHERE uri = :gameUri")
+    suspend fun deleteGame(gameUri: String)
+
     @Query("DELETE FROM games")
     suspend fun deleteAll()
 
