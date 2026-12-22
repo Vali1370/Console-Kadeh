@@ -153,6 +153,7 @@ class MainActivity : ComponentActivity() {
                 { uri -> removeFromLibrary(uri) },
                 { shareLibraryCatalog() },
                 { exportLibraryCsv() },
+                { uri -> removeGameCover(uri) },
                 { exportLibraryBackup() },
                 { backupImporter.launch(arrayOf("application/json", "text/*", "*/*")) }
             )
@@ -266,6 +267,18 @@ class MainActivity : ComponentActivity() {
         csvExporter.launch("console-kadeh-library.csv")
     }
 
+
+
+    private fun removeGameCover(gameUri: String) {
+        lifecycleScope.launch(Dispatchers.IO) {
+            database.gameDao().updateCover(gameUri, null)
+            withContext(Dispatchers.Main) {
+                val index = scanned.indexOfFirst { it.uri == gameUri }
+                if (index >= 0) scanned[index] = scanned[index].copy(coverUri = null)
+                Toast.makeText(this@MainActivity, "تصویر کاور از بازی جدا شد.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     private fun exportLibraryBackup() {
         if (scanned.isEmpty()) {
@@ -559,6 +572,7 @@ private fun ConsoleKadehScreen(
     onPick: () -> Unit, onRescan: () -> Unit, onOpenDisc: (String) -> Unit,
     onFileInfo: (String) -> String,
     onChooseCover: (String) -> Unit,
+    onRemoveCover: (String) -> Unit,
     onSearchCover: (String, String) -> Unit,
     onSelectOnlineCover: (CoverCandidate) -> Unit,
     onDismissCoverSearch: () -> Unit,
@@ -792,6 +806,14 @@ private fun ConsoleKadehScreen(
                             Icon(Icons.Default.Image, null)
                             Spacer(Modifier.width(6.dp))
                             Text(if (game.coverUri == null) "انتخاب تصویر از گوشی" else "تغییر تصویر کاور")
+                        }
+                        if (game.coverUri != null) {
+                            OutlinedButton(
+                                onClick = { onRemoveCover(game.uri); selectedGame = game.copy(coverUri = null) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("حذف کاور از این بازی")
+                            }
                         }
                         OutlinedButton(onClick = { onSearchCover(game.uri, game.name); selectedGame = null }, modifier = Modifier.fillMaxWidth()) {
                             Icon(Icons.Default.Search, null)
