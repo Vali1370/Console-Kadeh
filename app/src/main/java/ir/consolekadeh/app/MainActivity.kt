@@ -202,6 +202,11 @@ class MainActivity : ComponentActivity() {
         startActivity(Intent.createChooser(send, "اشتراک‌گذاری فهرست بازی‌ها"))
     }
 
+    private fun csvEscape(value: String): String {
+        // RFC 4180-style escaping: quote fields containing commas, quotes or line breaks.
+        return "\"" + value.replace("\"", "\"\"") + "\""
+    }
+
     private fun exportLibraryCsv() {
         if (scanned.isEmpty()) {
             Toast.makeText(this, "کتابخانه خالی است؛ چیزی برای خروجی گرفتن وجود ندارد.", Toast.LENGTH_SHORT).show()
@@ -209,10 +214,16 @@ class MainActivity : ComponentActivity() {
         }
         val rows = mutableListOf("Game,Console,Format,Disc count,Favorite")
         scanned.sortedWith(compareBy<DetectedGame> { it.system.title }.thenBy { it.name.lowercase() }).forEach { game ->
-            val safeName = game.name.replace(",", " ").replace("\n", " ")
-            rows += listOf(safeName, game.system.title, game.extension, game.discUris.size.toString(), if (game.favorite) "yes" else "no").joinToString(",")
+            val fields = listOf(
+                game.name,
+                game.system.title,
+                game.extension,
+                game.discUris.size.toString(),
+                if (game.favorite) "yes" else "no"
+            )
+            rows += fields.joinToString(",") { csvEscape(it) }
         }
-        pendingCsvExport = rows.joinToString("\n")
+        pendingCsvExport = rows.joinToString("\r\n")
         csvExporter.launch("console-kadeh-library.csv")
     }
 
