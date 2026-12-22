@@ -92,7 +92,8 @@ class MainActivity : ComponentActivity() {
                 { gameUri, name -> searchOnlineCovers(gameUri, name) },
                 { candidate -> saveOnlineCover(candidate) },
                 { coverCandidates = emptyList(); coverSearchError = null },
-                { uri, favorite -> setFavorite(uri, favorite) }
+                { uri, favorite -> setFavorite(uri, favorite) },
+                { uri -> removeFromLibrary(uri) }
             )
         }
         lifecycleScope.launch(Dispatchers.IO) {
@@ -151,6 +152,16 @@ class MainActivity : ComponentActivity() {
                 }
             } catch (_: Exception) {
                 Toast.makeText(this@MainActivity, "ذخیره کاور انجام نشد؛ دوباره تلاش کن.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun removeFromLibrary(gameUri: String) {
+        lifecycleScope.launch(Dispatchers.IO) {
+            database.gameDao().deleteGame(gameUri)
+            withContext(Dispatchers.Main) {
+                scanned.removeAll { it.uri == gameUri }
+                Toast.makeText(this@MainActivity, "بازی از کتابخانه حذف شد؛ فایل اصلی دست‌نخورده باقی ماند.", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -328,10 +339,12 @@ private fun ConsoleKadehScreen(
     onSearchCover: (String, String) -> Unit,
     onSelectOnlineCover: (CoverCandidate) -> Unit,
     onDismissCoverSearch: () -> Unit,
-    onToggleFavorite: (String, Boolean) -> Unit
+    onToggleFavorite: (String, Boolean) -> Unit,
+    onRemoveGame: (String) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var selectedGame by remember { mutableStateOf<DetectedGame?>(null) }
+    var confirmRemoveGame by remember { mutableStateOf<DetectedGame?>(null) }
     var selected by remember { mutableStateOf<ConsoleSystem?>(null) }
     var favoritesOnly by remember { mutableStateOf(false) }
     var sortDescending by remember { mutableStateOf(false) }
@@ -518,6 +531,13 @@ private fun ConsoleKadehScreen(
                             Text("جستجوی کاور در اینترنت")
                         }
                         Text(if (game.discUris.size > 1) "این بازی ${game.discUris.size} دیسک دارد." else "فایل بازی آماده ارسال به برنامه سازگار است.")
+                        OutlinedButton(
+                            onClick = { confirmRemoveGame = game },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                        ) {
+                            Text("حذف از کتابخانه")
+                        }
                         game.discUris.forEachIndexed { index, uri ->
                             if (game.discUris.size > 1) {
                                 Text("دیسک ${index + 1}", fontWeight = FontWeight.SemiBold)
@@ -538,6 +558,24 @@ private fun ConsoleKadehScreen(
                 },
                 confirmButton = {
                     TextButton(onClick = { selectedGame = null }) { Text("بستن") }
+                },
+                containerColor = Panel
+            )
+        }
+        confirmRemoveGame?.let { game ->
+            AlertDialog(
+                onDismissRequest = { confirmRemoveGame = null },
+                title = { Text("حذف بازی از کتابخانه؟") },
+                text = { Text("«${game.name}» فقط از فهرست کنسول کده حذف می‌شود و فایل‌های بازی از حافظه پاک نخواهند شد.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        onRemoveGame(game.uri)
+                        confirmRemoveGame = null
+                        selectedGame = null
+                    }) { Text("حذف از فهرست", color = MaterialTheme.colorScheme.error) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmRemoveGame = null }) { Text("انصراف") }
                 },
                 containerColor = Panel
             )
