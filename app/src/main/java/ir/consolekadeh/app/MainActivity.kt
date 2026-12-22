@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
     private var selectedFolder by mutableStateOf("هنوز پوشه‌ای انتخاب نشده")
     private val database by lazy {
         Room.databaseBuilder(applicationContext, ConsoleDatabase::class.java, "console-kadeh.db")
-            .addMigrations(ConsoleDatabase.MIGRATION_1_2, ConsoleDatabase.MIGRATION_2_3, ConsoleDatabase.MIGRATION_3_4, ConsoleDatabase.MIGRATION_4_5)
+            .addMigrations(ConsoleDatabase.MIGRATION_1_2, ConsoleDatabase.MIGRATION_2_3, ConsoleDatabase.MIGRATION_3_4, ConsoleDatabase.MIGRATION_4_5, ConsoleDatabase.MIGRATION_5_6)
             .build()
     }
     private val preferences by lazy {
@@ -114,6 +114,7 @@ class MainActivity : ComponentActivity() {
                 { coverCandidates = emptyList(); coverSearchError = null },
                 { uri, favorite -> setFavorite(uri, favorite) },
                 { uri, system -> setGameSystem(uri, system) },
+                { uri, name -> setGameName(uri, name) },
                 { uri -> removeFromLibrary(uri) },
                 { shareLibraryCatalog() },
                 { exportLibraryCsv() }
@@ -124,7 +125,7 @@ class MainActivity : ComponentActivity() {
                 val system = runCatching { ConsoleSystem.valueOf(entity.system) }.getOrNull()
                 system?.let {
                     val discs = entity.discUris.split("\n").filter { value -> value.isNotBlank() }.ifEmpty { listOf(entity.uri) }
-                    DetectedGame(entity.name, it, entity.extension, entity.uri, discs, entity.coverUri, entity.favorite, entity.manualSystem)
+                    DetectedGame(entity.customName ?: entity.name, it, entity.extension, entity.uri, discs, entity.coverUri, entity.favorite, entity.manualSystem, entity.customName)
                 }
             }
             withContext(Dispatchers.Main) { scanned.clear(); scanned.addAll(cached) }
@@ -244,6 +245,20 @@ class MainActivity : ComponentActivity() {
             withContext(Dispatchers.Main) {
                 val index = scanned.indexOfFirst { it.uri == gameUri }
                 if (index >= 0) scanned[index] = scanned[index].copy(favorite = favorite)
+            }
+        }
+    }
+
+    private fun setGameName(gameUri: String, name: String) {
+        lifecycleScope.launch(Dispatchers.IO) {
+            val current = database.gameDao().getAll().firstOrNull { it.uri == gameUri } ?: return@launch
+            val cleanName = name.trim()
+            val customName = cleanName.takeIf { it.isNotBlank() && it != current.name }
+            database.gameDao().updateCustomName(gameUri, customName)
+            withContext(Dispatchers.Main) {
+                val index = scanned.indexOfFirst { it.uri == gameUri }
+                if (index >= 0) scanned[index] = scanned[index].copy(name = customName ?: current.name, customName = customName)
+                Toast.makeText(this@MainActivity, "نام بازی ذخیره شد.", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -392,10 +407,10 @@ class MainActivity : ComponentActivity() {
                 val previousGames = database.gameDao().getAll().associateBy { it.uri }
                 val withCovers = unique.map { game ->
                     val previous = previousGames[game.uri]
-                    game.copy(system = if (previous?.manualSystem == true) ConsoleSystem.valueOf(previous.system) else game.system, coverUri = previous?.coverUri, favorite = previous?.favorite ?: false, manualSystem = previous?.manualSystem ?: false)
+                    game.copy(name = previous?.customName ?: game.name, system = if (previous?.manualSystem == true) ConsoleSystem.valueOf(previous.system) else game.system, coverUri = previous?.coverUri, favorite = previous?.favorite ?: false, manualSystem = previous?.manualSystem ?: false, customName = previous?.customName)
                 }
                 database.gameDao().replaceLibrary(withCovers.map { game ->
-                    GameEntity(game.uri, game.name, game.system.name, game.extension, game.discUris.joinToString("\n"), game.coverUri, game.favorite, game.manualSystem)
+                    GameEntity(game.uri, previousGames[game.uri]?.name ?: game.name, game.system.name, game.extension, game.discUris.joinToString("\n"), game.coverUri, game.favorite, game.manualSystem, game.customName)
                 })
                 withContext(Dispatchers.Main) {
                     scanned.clear()
@@ -424,6 +439,7 @@ private fun ConsoleKadehScreen(
     onDismissCoverSearch: () -> Unit,
     onToggleFavorite: (String, Boolean) -> Unit,
     onChangeSystem: (String, ConsoleSystem) -> Unit,
+    onRenameGame: (String, String) -> Unit,
     onRemoveGame: (String) -> Unit,
     onShareCatalog: () -> Unit,
     onExportCatalog: () -> Unit
@@ -432,6 +448,8 @@ private fun ConsoleKadehScreen(
     var selectedGame by remember { mutableStateOf<DetectedGame?>(null) }
     var confirmRemoveGame by remember { mutableStateOf<DetectedGame?>(null) }
     var systemPickerGame by remember { mutableStateOf<DetectedGame?>(null) }
+    var renameGame by remember { mutableStateOf<DetectedGame?>(null) }
+    var editedGameName by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<ConsoleSystem?>(null) }
     var favoritesOnly by remember { mutableStateOf(false) }
     var sortDescending by remember { mutableStateOf(false) }
@@ -638,6 +656,12 @@ private fun ConsoleKadehScreen(
                         }
                         Text(if (game.discUris.size > 1) "این بازی ${game.discUris.size} دیسک دارد." else "فایل بازی آماده ارسال به برنامه سازگار است.")
                         OutlinedButton(
+                            onClick = { editedGameName = game.name; renameGame = game },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("ویرایش نام بازی")
+                        }
+                        OutlinedButton(
                             onClick = { systemPickerGame = game },
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -670,6 +694,32 @@ private fun ConsoleKadehScreen(
                 },
                 confirmButton = {
                     TextButton(onClick = { selectedGame = null }) { Text("بستن") }
+                },
+                containerColor = Panel
+            )
+        }
+        renameGame?.let { game ->
+            AlertDialog(
+                onDismissRequest = { renameGame = null },
+                title = { Text("ویرایش نام بازی") },
+                text = {
+                    OutlinedTextField(
+                        value = editedGameName,
+                        onValueChange = { editedGameName = it },
+                        label = { Text("نام دلخواه بازی") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        onRenameGame(game.uri, editedGameName)
+                        selectedGame = game.copy(name = editedGameName.trim().ifBlank { game.name })
+                        renameGame = null
+                    }) { Text("ذخیره") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { renameGame = null }) { Text("انصراف") }
                 },
                 containerColor = Panel
             )
