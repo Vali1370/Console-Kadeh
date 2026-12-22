@@ -155,7 +155,8 @@ class MainActivity : ComponentActivity() {
                 { shareLibraryCatalog() },
                 { exportLibraryCsv() },
                 { exportLibraryBackup() },
-                { backupImporter.launch(arrayOf("application/json", "text/*", "*/*")) }
+                { backupImporter.launch(arrayOf("application/json", "text/*", "*/*")) },
+                { cleanupUnusedCoverCache() }
             )
         }
         lifecycleScope.launch(Dispatchers.IO) {
@@ -268,6 +269,47 @@ class MainActivity : ComponentActivity() {
     }
 
 
+
+    private fun cleanupUnusedCoverCache() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            val result = runCatching {
+                val referenced = database.gameDao().getAll()
+                    .mapNotNull { it.coverUri }
+                    .toSet()
+                val directory = java.io.File(filesDir, "game_covers")
+                val safeDirectory = directory.canonicalFile
+                var deletedCount = 0
+                var deletedBytes = 0L
+                val files = directory.listFiles().orEmpty()
+                files.forEach { file ->
+                    val safeFile = runCatching { file.canonicalFile }.getOrNull() ?: return@forEach
+                    if (safeFile.parentFile == safeDirectory && safeFile.isFile &&
+                        safeFile.extension.equals("img", ignoreCase = true) &&
+                        Uri.fromFile(safeFile).toString() !in referenced
+                    ) {
+                        val length = safeFile.length()
+                        if (safeFile.delete()) {
+                            deletedCount++
+                            deletedBytes += length
+                        }
+                    }
+                }
+                deletedCount to deletedBytes
+            }
+            withContext(Dispatchers.Main) {
+                result.onSuccess { (count, bytes) ->
+                    val size = when {
+                        bytes >= 1024L * 1024L -> String.format(java.util.Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
+                        bytes >= 1024L -> String.format(java.util.Locale.US, "%.1f KB", bytes / 1024.0)
+                        else -> "$bytes B"
+                    }
+                    Toast.makeText(this@MainActivity, "$count کاور بلااستفاده پاک شد؛ $size آزاد شد.", Toast.LENGTH_LONG).show()
+                }.onFailure {
+                    Toast.makeText(this@MainActivity, "پاکسازی کاورها انجام نشد.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
 
     private fun removeGameCover(gameUri: String) {
         lifecycleScope.launch(Dispatchers.IO) {
@@ -584,9 +626,11 @@ private fun ConsoleKadehScreen(
     onShareCatalog: () -> Unit,
     onExportCatalog: () -> Unit,
     onExportBackup: () -> Unit,
-    onImportBackup: () -> Unit
+    onImportBackup: () -> Unit,
+    onCleanupCoverCache: () -> Unit
 ) {
     var query by remember { mutableStateOf("") }
+    var confirmCleanupCovers by remember { mutableStateOf(false) }
     var selectedGame by remember { mutableStateOf<DetectedGame?>(null) }
     var confirmRemoveGame by remember { mutableStateOf<DetectedGame?>(null) }
     var systemPickerGame by remember { mutableStateOf<DetectedGame?>(null) }
@@ -664,6 +708,12 @@ private fun ConsoleKadehScreen(
                         }
                         Text("بازیابی، اطلاعات را با کتابخانه فعلی ادغام می‌کند. فایل‌های بازی و تصاویر کاور کپی نمی‌شوند؛ دسترسی پوشه‌ها ممکن است نیاز به انتخاب دوباره داشته باشد.",
                             color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(
+                            onClick = { confirmCleanupCovers = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("پاکسازی کاورهای بلااستفاده")
+                        }
                     }
                 }
                 Spacer(Modifier.height(14.dp))
@@ -867,6 +917,25 @@ private fun ConsoleKadehScreen(
                 },
                 confirmButton = {
                     TextButton(onClick = { selectedGame = null }) { Text("بستن") }
+                },
+                containerColor = Panel
+            )
+        }
+        if (confirmCleanupCovers) {
+            AlertDialog(
+                onDismissRequest = { confirmCleanupCovers = false },
+                title = { Text("پاکسازی تصاویر اضافی؟") },
+                text = {
+                    Text("فقط تصاویر دانلودشده با پسوند داخلی .img که دیگر در کتابخانه به هیچ بازی متصل نیستند حذف می‌شوند. تصاویر انتخاب‌شده از گوشی، فایل‌های بازی و سایر فایل‌ها دست‌نخورده می‌مانند.")
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmCleanupCovers = false
+                        onCleanupCoverCache()
+                    }) { Text("پاکسازی") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmCleanupCovers = false }) { Text("انصراف") }
                 },
                 containerColor = Panel
             )
