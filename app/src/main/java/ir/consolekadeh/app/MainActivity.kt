@@ -58,6 +58,40 @@ class MainActivity : ComponentActivity() {
     private var coverSearching by mutableStateOf(false)
     private var coverSearchError by mutableStateOf<String?>(null)
     private var pendingCsvExport: String? = null
+    private var pendingBackupJson: String? = null
+    private val backupExporter = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
+        val json = pendingBackupJson
+        pendingBackupJson = null
+        if (uri != null && json != null) {
+            lifecycleScope.launch(Dispatchers.IO) {
+                val result = runCatching {
+                    contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+                        ?: error("Cannot open backup destination")
+                }
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(this@MainActivity, if (result.isSuccess) "پشتیبان کتابخانه ذخیره شد." else "ذخیره پشتیبان ناموفق بود.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+    private val backupImporter = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            lifecycleScope.launch(Dispatchers.IO) {
+                val result = runCatching {
+                    val json = contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                        ?: error("Cannot read backup")
+                    restoreBackup(json)
+                }
+                withContext(Dispatchers.Main) {
+                    result.onSuccess { restored ->
+                        Toast.makeText(this@MainActivity, "$restored بازی از پشتیبان بازیابی/ادغام شد.", Toast.LENGTH_LONG).show()
+                    }.onFailure {
+                        Toast.makeText(this@MainActivity, "فایل پشتیبان معتبر نیست یا قابل خواندن نیست.", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
+    }
     private val csvExporter = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri: Uri? ->
         val csv = pendingCsvExport
         pendingCsvExport = null
@@ -118,7 +152,9 @@ class MainActivity : ComponentActivity() {
                 { uri, notes -> setGameNotes(uri, notes) },
                 { uri -> removeFromLibrary(uri) },
                 { shareLibraryCatalog() },
-                { exportLibraryCsv() }
+                { exportLibraryCsv() },
+                { exportLibraryBackup() },
+                { backupImporter.launch(arrayOf("application/json", "text/*", "*/*")) }
             )
         }
         lifecycleScope.launch(Dispatchers.IO) {
@@ -228,6 +264,82 @@ class MainActivity : ComponentActivity() {
         }
         pendingCsvExport = rows.joinToString("\r\n")
         csvExporter.launch("console-kadeh-library.csv")
+    }
+
+
+    private fun exportLibraryBackup() {
+        if (scanned.isEmpty()) {
+            Toast.makeText(this, "کتابخانه خالی است؛ چیزی برای پشتیبان‌گیری وجود ندارد.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val games = org.json.JSONArray()
+        scanned.forEach { game ->
+            games.put(org.json.JSONObject().apply {
+                put("uri", game.uri)
+                put("name", game.name)
+                put("system", game.system.name)
+                put("extension", game.extension)
+                put("discUris", org.json.JSONArray(game.discUris))
+                put("coverUri", game.coverUri ?: org.json.JSONObject.NULL)
+                put("favorite", game.favorite)
+                put("manualSystem", game.manualSystem)
+                put("customName", game.customName ?: org.json.JSONObject.NULL)
+                put("notes", game.notes)
+            })
+        }
+        val backup = org.json.JSONObject()
+            .put("format", "console-kadeh-backup")
+            .put("version", 1)
+            .put("games", games)
+        pendingBackupJson = backup.toString(2)
+        backupExporter.launch("console-kadeh-backup.json")
+    }
+
+    private suspend fun restoreBackup(content: String): Int {
+        require(content.length <= 20 * 1024 * 1024) { "Backup too large" }
+        val root = org.json.JSONObject(content)
+        require(root.optString("format") == "console-kadeh-backup") { "Wrong backup format" }
+        require(root.optInt("version", -1) == 1) { "Unsupported backup version" }
+        val array = root.getJSONArray("games")
+        require(array.length() <= 10000) { "Too many games" }
+        val imported = mutableListOf<GameEntity>()
+        for (index in 0 until array.length()) {
+            val item = array.getJSONObject(index)
+            val uri = item.optString("uri").trim()
+            val name = item.optString("name").trim()
+            val system = runCatching { ConsoleSystem.valueOf(item.getString("system")) }.getOrNull()
+            if (uri.isBlank() || name.isBlank() || system == null) continue
+            val discArray = item.optJSONArray("discUris")
+            val discs = if (discArray == null || discArray.length() == 0) listOf(uri) else
+                (0 until discArray.length()).mapNotNull { discArray.optString(it).takeIf { value -> value.isNotBlank() } }
+                    .ifEmpty { listOf(uri) }
+            val cover = item.optString("coverUri").takeUnless { it.isBlank() || it == "null" }
+            val custom = item.optString("customName").takeUnless { it.isBlank() || it == "null" }
+            imported += GameEntity(
+                uri = uri, name = name, system = system.name,
+                extension = item.optString("extension"),
+                discUris = discs.joinToString("\\n"),
+                coverUri = cover,
+                favorite = item.optBoolean("favorite", false),
+                manualSystem = item.optBoolean("manualSystem", false),
+                customName = custom,
+                notes = item.optString("notes")
+            )
+        }
+        require(imported.isNotEmpty()) { "No valid game entries" }
+        val merged = (database.gameDao().getAll().associateBy { it.uri } + imported.associateBy { it.uri }).values.toList()
+        database.gameDao().replaceLibrary(merged)
+        val restored = merged.mapNotNull { entity ->
+            val system = runCatching { ConsoleSystem.valueOf(entity.system) }.getOrNull() ?: return@mapNotNull null
+            val discs = entity.discUris.split("\\n").filter { it.isNotBlank() }.ifEmpty { listOf(entity.uri) }
+            DetectedGame(entity.customName ?: entity.name, system, entity.extension, entity.uri, discs,
+                entity.coverUri, entity.favorite, entity.manualSystem, entity.customName, entity.notes)
+        }
+        withContext(Dispatchers.Main) {
+            scanned.clear()
+            scanned.addAll(restored)
+        }
+        return imported.size
     }
 
     private fun removeFromLibrary(gameUri: String) {
@@ -456,7 +568,9 @@ private fun ConsoleKadehScreen(
     onSaveNotes: (String, String) -> Unit,
     onRemoveGame: (String) -> Unit,
     onShareCatalog: () -> Unit,
-    onExportCatalog: () -> Unit
+    onExportCatalog: () -> Unit,
+    onExportBackup: () -> Unit,
+    onImportBackup: () -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var selectedGame by remember { mutableStateOf<DetectedGame?>(null) }
@@ -522,6 +636,20 @@ private fun ConsoleKadehScreen(
                             Spacer(Modifier.width(8.dp))
                             Text("ذخیره فهرست به‌صورت CSV")
                         }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = onExportBackup, modifier = Modifier.weight(1f), enabled = games.isNotEmpty()) {
+                                Icon(Icons.Default.FileDownload, null)
+                                Spacer(Modifier.width(6.dp))
+                                Text("پشتیبان JSON")
+                            }
+                            OutlinedButton(onClick = onImportBackup, modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Default.FolderOpen, null)
+                                Spacer(Modifier.width(6.dp))
+                                Text("بازیابی پشتیبان")
+                            }
+                        }
+                        Text("بازیابی، اطلاعات را با کتابخانه فعلی ادغام می‌کند. فایل‌های بازی و تصاویر کاور کپی نمی‌شوند؛ دسترسی پوشه‌ها ممکن است نیاز به انتخاب دوباره داشته باشد.",
+                            color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 Spacer(Modifier.height(14.dp))
