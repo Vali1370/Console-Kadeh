@@ -698,12 +698,14 @@ private fun ConsoleKadehScreen(
     var selected by remember { mutableStateOf<ConsoleSystem?>(null) }
     var favoritesOnly by remember { mutableStateOf(false) }
     var multiDiscOnly by remember { mutableStateOf(false) }
+    var missingCoverOnly by remember { mutableStateOf(false) }
     var favoritesFirst by remember { mutableStateOf(false) }
     var sortDescending by remember { mutableStateOf(false) }
     val filtered = games.filter {
         (selected == null || it.system == selected) &&
         (!favoritesOnly || it.favorite) &&
         (!multiDiscOnly || it.discUris.size > 1) &&
+        (!missingCoverOnly || it.coverUri.isNullOrBlank()) &&
         (query.isBlank() || it.name.contains(query.trim(), true) ||
             it.extension.contains(query.trim(), true) || it.system.title.contains(query.trim(), true))
     }
@@ -847,6 +849,11 @@ private fun ConsoleKadehScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    FilterChip(
+                        selected = missingCoverOnly,
+                        onClick = { missingCoverOnly = !missingCoverOnly },
+                        label = { Text("بدون کاور (" + games.count { it.coverUri.isNullOrBlank() } + ")") }
+                    )
                     FilterChip(
                         selected = multiDiscOnly,
                         onClick = { multiDiscOnly = !multiDiscOnly },
