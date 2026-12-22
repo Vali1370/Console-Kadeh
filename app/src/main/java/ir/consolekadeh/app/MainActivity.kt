@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Gamepad
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Image
 import coil.compose.AsyncImage
 import androidx.compose.material3.*
@@ -56,6 +57,24 @@ class MainActivity : ComponentActivity() {
     private var coverCandidates by mutableStateOf<List<CoverCandidate>>(emptyList())
     private var coverSearching by mutableStateOf(false)
     private var coverSearchError by mutableStateOf<String?>(null)
+    private var pendingCsvExport: String? = null
+    private val csvExporter = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri: Uri? ->
+        val csv = pendingCsvExport
+        pendingCsvExport = null
+        if (uri != null && csv != null) {
+            lifecycleScope.launch(Dispatchers.IO) {
+                val result = runCatching {
+                    contentResolver.openOutputStream(uri)?.use { output ->
+                        output.write(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()))
+                        output.write(csv.toByteArray(Charsets.UTF_8))
+                    } ?: error("Cannot open destination")
+                }
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(this@MainActivity, if (result.isSuccess) "فهرست بازی‌ها با موفقیت ذخیره شد." else "ذخیره فایل CSV انجام نشد.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
     private val coverPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         val gameUri = selectedCoverTarget
         if (uri != null && gameUri != null) {
@@ -95,7 +114,8 @@ class MainActivity : ComponentActivity() {
                 { coverCandidates = emptyList(); coverSearchError = null },
                 { uri, favorite -> setFavorite(uri, favorite) },
                 { uri -> removeFromLibrary(uri) },
-                { shareLibraryCatalog() }
+                { shareLibraryCatalog() },
+                { exportLibraryCsv() }
             )
         }
         lifecycleScope.launch(Dispatchers.IO) {
@@ -180,6 +200,20 @@ class MainActivity : ComponentActivity() {
             putExtra(Intent.EXTRA_TEXT, lines.joinToString("\n"))
         }
         startActivity(Intent.createChooser(send, "اشتراک‌گذاری فهرست بازی‌ها"))
+    }
+
+    private fun exportLibraryCsv() {
+        if (scanned.isEmpty()) {
+            Toast.makeText(this, "کتابخانه خالی است؛ چیزی برای خروجی گرفتن وجود ندارد.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val rows = mutableListOf("Game,Console,Format,Disc count,Favorite")
+        scanned.sortedWith(compareBy<DetectedGame> { it.system.title }.thenBy { it.name.lowercase() }).forEach { game ->
+            val safeName = game.name.replace(",", " ").replace("\n", " ")
+            rows += listOf(safeName, game.system.title, game.extension, game.discUris.size.toString(), if (game.favorite) "yes" else "no").joinToString(",")
+        }
+        pendingCsvExport = rows.joinToString("\n")
+        csvExporter.launch("console-kadeh-library.csv")
     }
 
     private fun removeFromLibrary(gameUri: String) {
@@ -367,7 +401,8 @@ private fun ConsoleKadehScreen(
     onDismissCoverSearch: () -> Unit,
     onToggleFavorite: (String, Boolean) -> Unit,
     onRemoveGame: (String) -> Unit,
-    onShareCatalog: () -> Unit
+    onShareCatalog: () -> Unit,
+    onExportCatalog: () -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var selectedGame by remember { mutableStateOf<DetectedGame?>(null) }
@@ -422,6 +457,11 @@ private fun ConsoleKadehScreen(
                             Icon(Icons.Default.Share, null)
                             Spacer(Modifier.width(8.dp))
                             Text("اشتراک‌گذاری فهرست بازی‌ها")
+                        }
+                        OutlinedButton(onClick = onExportCatalog, modifier = Modifier.fillMaxWidth(), enabled = games.isNotEmpty()) {
+                            Icon(Icons.Default.FileDownload, null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("ذخیره فهرست به‌صورت CSV")
                         }
                     }
                 }
