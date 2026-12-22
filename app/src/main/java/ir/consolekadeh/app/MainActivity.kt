@@ -914,10 +914,13 @@ private fun ConsoleKadehScreen(
                         OutlinedButton(onClick = { onBulkFavorite(selectedGameUris.toList(), true); selectedGameUris = emptySet(); selectionMode = false }, modifier = Modifier.weight(1f)) {
                             Text("افزودن به علاقه‌مندی")
                         }
-                        OutlinedButton(onClick = { confirmBulkRemove = true }, modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                            Text("حذف از کتابخانه")
+                        OutlinedButton(onClick = { onBulkFavorite(selectedGameUris.toList(), false); selectedGameUris = emptySet(); selectionMode = false }, modifier = Modifier.weight(1f)) {
+                            Text("حذف از علاقه‌مندی")
                         }
+                    }
+                    OutlinedButton(onClick = { confirmBulkRemove = true }, modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+                        Text("حذف انتخاب‌شده‌ها از کتابخانه")
                     }
                 }
                 if (scanning) LinearProgressIndicator(Modifier.fillMaxWidth())
