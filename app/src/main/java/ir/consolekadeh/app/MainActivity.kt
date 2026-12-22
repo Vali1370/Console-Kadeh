@@ -141,6 +141,7 @@ class MainActivity : ComponentActivity() {
                 scanned, scanning, selectedFolder,
                 coverSearching, coverCandidates, coverSearchError,
                 libraryStats, libraryStatsLoading,
+                { libraryStats = null },
                 { picker.launch(null) },
                 { rescanSavedFolder() },
                 { uri -> openGameWithInstalledApp(uri) },
