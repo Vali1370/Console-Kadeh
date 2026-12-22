@@ -163,7 +163,9 @@ class MainActivity : ComponentActivity() {
                 { exportLibraryBackup() },
                 { backupImporter.launch(arrayOf("application/json", "text/*", "*/*")) },
                 { cleanupUnusedCoverCache() },
-                { loadLibraryStats() }
+                { loadLibraryStats() },
+                { uris, favorite -> setFavoritesBulk(uris, favorite) },
+                { uris -> removeGamesBulk(uris) }
             )
         }
         lifecycleScope.launch(Dispatchers.IO) {
@@ -461,6 +463,31 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun setFavoritesBulk(gameUris: List<String>, favorite: Boolean) {
+        if (gameUris.isEmpty()) return
+        lifecycleScope.launch(Dispatchers.IO) {
+            gameUris.forEach { database.gameDao().updateFavorite(it, favorite) }
+            withContext(Dispatchers.Main) {
+                gameUris.forEach { uri ->
+                    val index = scanned.indexOfFirst { it.uri == uri }
+                    if (index >= 0) scanned[index] = scanned[index].copy(favorite = favorite)
+                }
+                Toast.makeText(this@MainActivity, "${gameUris.size} بازی به‌روزرسانی شد.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun removeGamesBulk(gameUris: List<String>) {
+        if (gameUris.isEmpty()) return
+        lifecycleScope.launch(Dispatchers.IO) {
+            gameUris.forEach { database.gameDao().deleteGame(it) }
+            withContext(Dispatchers.Main) {
+                scanned.removeAll { it.uri in gameUris }
+                Toast.makeText(this@MainActivity, "${gameUris.size} بازی از کتابخانه حذف شد؛ فایل‌های اصلی باقی ماندند.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     private fun setFavorite(gameUri: String, favorite: Boolean) {
         lifecycleScope.launch(Dispatchers.IO) {
             database.gameDao().updateFavorite(gameUri, favorite)
@@ -684,7 +711,9 @@ private fun ConsoleKadehScreen(
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
     onCleanupCoverCache: () -> Unit,
-    onLoadLibraryStats: () -> Unit
+    onLoadLibraryStats: () -> Unit,
+    onBulkFavorite: (List<String>, Boolean) -> Unit,
+    onBulkRemove: (List<String>) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var confirmCleanupCovers by remember { mutableStateOf(false) }
@@ -701,6 +730,9 @@ private fun ConsoleKadehScreen(
     var missingCoverOnly by remember { mutableStateOf(false) }
     var favoritesFirst by remember { mutableStateOf(false) }
     var sortDescending by remember { mutableStateOf(false) }
+    var selectionMode by remember { mutableStateOf(false) }
+    var selectedGameUris by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var confirmBulkRemove by remember { mutableStateOf(false) }
     val filtered = games.filter {
         (selected == null || it.system == selected) &&
         (!favoritesOnly || it.favorite) &&
@@ -865,15 +897,39 @@ private fun ConsoleKadehScreen(
                         label = { Text(if (favoritesFirst) "⭐ علاقه‌مندی‌ها در ابتدا" else "نمایش علاقه‌مندی‌ها در ابتدا") }
                     )
                 }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(onClick = {
+                        selectionMode = !selectionMode
+                        selectedGameUris = emptySet()
+                    }, modifier = Modifier.weight(1f)) {
+                        Text(if (selectionMode) "پایان انتخاب" else "انتخاب چندتایی")
+                    }
+                    if (selectionMode) {
+                        Text("${selectedGameUris.size} انتخاب", color = Accent)
+                        TextButton(onClick = { selectedGameUris = visible.map { it.uri }.toSet() }) { Text("انتخاب همه") }
+                    }
+                }
+                if (selectionMode && selectedGameUris.isNotEmpty()) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { onBulkFavorite(selectedGameUris.toList(), true); selectedGameUris = emptySet(); selectionMode = false }, modifier = Modifier.weight(1f)) {
+                            Text("افزودن به علاقه‌مندی")
+                        }
+                        OutlinedButton(onClick = { confirmBulkRemove = true }, modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+                            Text("حذف از کتابخانه")
+                        }
+                    }
+                }
                 if (scanning) LinearProgressIndicator(Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(visible) { game ->
                         Card(
-                            modifier = Modifier.clickable { selectedGame = game },
+                            modifier = Modifier.clickable { if (selectionMode) { selectedGameUris = if (game.uri in selectedGameUris) selectedGameUris - game.uri else selectedGameUris + game.uri } else selectedGame = game },
                             colors = CardDefaults.cardColors(containerColor = Panel)
                         ) {
                             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                if (selectionMode) Checkbox(checked = game.uri in selectedGameUris, onCheckedChange = { checked -> selectedGameUris = if (checked) selectedGameUris + game.uri else selectedGameUris - game.uri })
                                 if (game.coverUri != null) {
                                     AsyncImage(model = game.coverUri, contentDescription = "کاور ${game.name}", modifier = Modifier.size(width = 64.dp, height = 84.dp))
                                 } else {
@@ -925,6 +981,23 @@ private fun ConsoleKadehScreen(
                     }
                 }
             }
+        }
+        if (confirmBulkRemove) {
+            AlertDialog(
+                onDismissRequest = { confirmBulkRemove = false },
+                title = { Text("حذف بازی‌های انتخاب‌شده؟") },
+                text = { Text("${selectedGameUris.size} بازی فقط از کتابخانه حذف می‌شوند. فایل‌های اصلی روی حافظه دست‌نخورده باقی می‌مانند.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        onBulkRemove(selectedGameUris.toList())
+                        selectedGameUris = emptySet()
+                        selectionMode = false
+                        confirmBulkRemove = false
+                    }) { Text("حذف از کتابخانه", color = MaterialTheme.colorScheme.error) }
+                },
+                dismissButton = { TextButton(onClick = { confirmBulkRemove = false }) { Text("انصراف") } },
+                containerColor = Panel
+            )
         }
         selectedGame?.let { game ->
             AlertDialog(
