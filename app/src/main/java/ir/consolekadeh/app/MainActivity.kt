@@ -113,6 +113,7 @@ class MainActivity : ComponentActivity() {
                 { candidate -> saveOnlineCover(candidate) },
                 { coverCandidates = emptyList(); coverSearchError = null },
                 { uri, favorite -> setFavorite(uri, favorite) },
+                { uri, system -> setGameSystem(uri, system) },
                 { uri -> removeFromLibrary(uri) },
                 { shareLibraryCatalog() },
                 { exportLibraryCsv() }
@@ -243,6 +244,17 @@ class MainActivity : ComponentActivity() {
             withContext(Dispatchers.Main) {
                 val index = scanned.indexOfFirst { it.uri == gameUri }
                 if (index >= 0) scanned[index] = scanned[index].copy(favorite = favorite)
+            }
+        }
+    }
+
+    private fun setGameSystem(gameUri: String, system: ConsoleSystem) {
+        lifecycleScope.launch(Dispatchers.IO) {
+            database.gameDao().updateSystem(gameUri, system.name)
+            withContext(Dispatchers.Main) {
+                val index = scanned.indexOfFirst { it.uri == gameUri }
+                if (index >= 0) scanned[index] = scanned[index].copy(system = system)
+                Toast.makeText(this@MainActivity, "کنسول بازی به ${system.title} تغییر کرد.", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -411,6 +423,7 @@ private fun ConsoleKadehScreen(
     onSelectOnlineCover: (CoverCandidate) -> Unit,
     onDismissCoverSearch: () -> Unit,
     onToggleFavorite: (String, Boolean) -> Unit,
+    onChangeSystem: (String, ConsoleSystem) -> Unit,
     onRemoveGame: (String) -> Unit,
     onShareCatalog: () -> Unit,
     onExportCatalog: () -> Unit
@@ -418,6 +431,7 @@ private fun ConsoleKadehScreen(
     var query by remember { mutableStateOf("") }
     var selectedGame by remember { mutableStateOf<DetectedGame?>(null) }
     var confirmRemoveGame by remember { mutableStateOf<DetectedGame?>(null) }
+    var systemPickerGame by remember { mutableStateOf<DetectedGame?>(null) }
     var selected by remember { mutableStateOf<ConsoleSystem?>(null) }
     var favoritesOnly by remember { mutableStateOf(false) }
     var sortDescending by remember { mutableStateOf(false) }
@@ -624,6 +638,12 @@ private fun ConsoleKadehScreen(
                         }
                         Text(if (game.discUris.size > 1) "این بازی ${game.discUris.size} دیسک دارد." else "فایل بازی آماده ارسال به برنامه سازگار است.")
                         OutlinedButton(
+                            onClick = { systemPickerGame = game },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("تغییر کنسول بازی")
+                        }
+                        OutlinedButton(
                             onClick = { confirmRemoveGame = game },
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
@@ -650,6 +670,33 @@ private fun ConsoleKadehScreen(
                 },
                 confirmButton = {
                     TextButton(onClick = { selectedGame = null }) { Text("بستن") }
+                },
+                containerColor = Panel
+            )
+        }
+        systemPickerGame?.let { game ->
+            AlertDialog(
+                onDismissRequest = { systemPickerGame = null },
+                title = { Text("انتخاب کنسول") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(ConsoleSystem.PS1, ConsoleSystem.PS2, ConsoleSystem.N64, ConsoleSystem.PSP,
+                            ConsoleSystem.GAMECUBE, ConsoleSystem.WII, ConsoleSystem.SWITCH).forEach { system ->
+                            OutlinedButton(
+                                onClick = {
+                                    onChangeSystem(game.uri, system)
+                                    selectedGame = game.copy(system = system)
+                                    systemPickerGame = null
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(if (game.system == system) "✓ ${system.title}" else system.title)
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { systemPickerGame = null }) { Text("انصراف") }
                 },
                 containerColor = Panel
             )
