@@ -44,6 +44,8 @@ private val Accent = Color(0xFF7C5CFC)
 class MainActivity : ComponentActivity() {
     private val scanned = mutableStateListOf<DetectedGame>()
     private var scanning by mutableStateOf(false)
+    private var libraryStats by mutableStateOf<String?>(null)
+    private var libraryStatsLoading by mutableStateOf(false)
     private var selectedFolder by mutableStateOf("هنوز پوشه‌ای انتخاب نشده")
     private val database by lazy {
         Room.databaseBuilder(applicationContext, ConsoleDatabase::class.java, "console-kadeh.db")
@@ -138,6 +140,7 @@ class MainActivity : ComponentActivity() {
             ConsoleKadehScreen(
                 scanned, scanning, selectedFolder,
                 coverSearching, coverCandidates, coverSearchError,
+                libraryStats, libraryStatsLoading,
                 { picker.launch(null) },
                 { rescanSavedFolder() },
                 { uri -> openGameWithInstalledApp(uri) },
@@ -156,7 +159,8 @@ class MainActivity : ComponentActivity() {
                 { exportLibraryCsv() },
                 { exportLibraryBackup() },
                 { backupImporter.launch(arrayOf("application/json", "text/*", "*/*")) },
-                { cleanupUnusedCoverCache() }
+                { cleanupUnusedCoverCache() },
+                { loadLibraryStats() }
             )
         }
         lifecycleScope.launch(Dispatchers.IO) {
@@ -269,6 +273,44 @@ class MainActivity : ComponentActivity() {
     }
 
 
+
+    private fun loadLibraryStats() {
+        libraryStats = null
+        libraryStatsLoading = true
+        lifecycleScope.launch(Dispatchers.IO) {
+            val uniqueFiles = scanned.flatMap { it.discUris }.distinct()
+            var totalBytes = 0L
+            var knownFiles = 0
+            uniqueFiles.forEach { value ->
+                val length = runCatching { DocumentFile.fromSingleUri(this@MainActivity, Uri.parse(value))?.length() ?: 0L }.getOrDefault(0L)
+                if (length > 0L) {
+                    totalBytes += length
+                    knownFiles++
+                }
+            }
+            val lines = buildList {
+                add("تعداد بازی‌ها: ${scanned.size}")
+                add("تعداد فایل‌های دیسک: ${uniqueFiles.size}")
+                add("حجم فایل‌های قابل‌اندازه‌گیری: ${formatLibraryBytes(totalBytes)}")
+                add("فایل‌های دارای حجم مشخص: $knownFiles از ${uniqueFiles.size}")
+                ConsoleSystem.values().filter { system -> scanned.any { it.system == system } }.forEach { system ->
+                    val count = scanned.count { it.system == system }
+                    add("${system.title}: $count بازی")
+                }
+            }
+            withContext(Dispatchers.Main) {
+                libraryStats = lines.joinToString("\\n")
+                libraryStatsLoading = false
+            }
+        }
+    }
+
+    private fun formatLibraryBytes(bytes: Long): String = when {
+        bytes >= 1024L * 1024L * 1024L -> String.format(java.util.Locale.US, "%.2f GB", bytes / (1024.0 * 1024.0 * 1024.0))
+        bytes >= 1024L * 1024L -> String.format(java.util.Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
+        bytes >= 1024L -> String.format(java.util.Locale.US, "%.1f KB", bytes / 1024.0)
+        else -> "$bytes B"
+    }
 
     private fun cleanupUnusedCoverCache() {
         lifecycleScope.launch(Dispatchers.IO) {
@@ -611,6 +653,7 @@ class MainActivity : ComponentActivity() {
 private fun ConsoleKadehScreen(
     games: List<DetectedGame>, scanning: Boolean, folder: String,
     coverSearching: Boolean, coverCandidates: List<CoverCandidate>, coverSearchError: String?,
+    libraryStats: String?, libraryStatsLoading: Boolean,
     onPick: () -> Unit, onRescan: () -> Unit, onOpenDisc: (String) -> Unit,
     onFileInfo: (String) -> String,
     onChooseCover: (String) -> Unit,
@@ -627,7 +670,8 @@ private fun ConsoleKadehScreen(
     onExportCatalog: () -> Unit,
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
-    onCleanupCoverCache: () -> Unit
+    onCleanupCoverCache: () -> Unit,
+    onLoadLibraryStats: () -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var confirmCleanupCovers by remember { mutableStateOf(false) }
@@ -709,6 +753,12 @@ private fun ConsoleKadehScreen(
                         }
                         Text("بازیابی، اطلاعات را با کتابخانه فعلی ادغام می‌کند. فایل‌های بازی و تصاویر کاور کپی نمی‌شوند؛ دسترسی پوشه‌ها ممکن است نیاز به انتخاب دوباره داشته باشد.",
                             color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(
+                            onClick = onLoadLibraryStats,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("آمار حجم و تعداد بازی‌ها")
+                        }
                         OutlinedButton(
                             onClick = { confirmCleanupCovers = true },
                             modifier = Modifier.fillMaxWidth()
@@ -924,6 +974,24 @@ private fun ConsoleKadehScreen(
                 confirmButton = {
                     TextButton(onClick = { selectedGame = null }) { Text("بستن") }
                 },
+                containerColor = Panel
+            )
+        }
+        if (libraryStatsLoading || libraryStats != null) {
+            AlertDialog(
+                onDismissRequest = { libraryStats = null },
+                title = { Text("آمار کتابخانه") },
+                text = {
+                    if (libraryStatsLoading) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            CircularProgressIndicator()
+                            Text("در حال محاسبه حجم فایل‌ها…")
+                        }
+                    } else {
+                        Text(libraryStats.orEmpty())
+                    }
+                },
+                confirmButton = { TextButton(onClick = { libraryStats = null }) { Text("بستن") } },
                 containerColor = Panel
             )
         }
