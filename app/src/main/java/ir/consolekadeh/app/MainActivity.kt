@@ -705,8 +705,13 @@ private fun ConsoleKadehScreen(
         (query.isBlank() || it.name.contains(query.trim(), true) ||
             it.extension.contains(query.trim(), true) || it.system.title.contains(query.trim(), true))
     }
-    val visible = filtered.sortedWith(compareBy<DetectedGame> { if (favoritesFirst && it.favorite) 0 else 1 }.thenBy { it.name.lowercase() }).let { sorted ->
-        if (sortDescending) sorted.asReversed() else sorted
+    val visible = filtered.sortedWith { first, second ->
+        val favoriteOrder = if (favoritesFirst) second.favorite.compareTo(first.favorite) else 0
+        if (favoriteOrder != 0) favoriteOrder
+        else {
+            val nameOrder = first.name.compareTo(second.name, ignoreCase = true)
+            if (sortDescending) -nameOrder else nameOrder
+        }
     }
     MaterialTheme(colorScheme = darkColorScheme(
         primary = Accent, background = Bg, surface = Panel,
