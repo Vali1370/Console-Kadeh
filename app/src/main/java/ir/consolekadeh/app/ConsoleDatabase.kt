@@ -44,6 +44,9 @@ interface GameDao {
     @Query("UPDATE games SET favorite = :favorite WHERE uri = :gameUri")
     suspend fun updateFavorite(gameUri: String, favorite: Boolean)
 
+    @Query("UPDATE games SET system = :system WHERE uri = :gameUri")
+    suspend fun updateSystem(gameUri: String, system: String)
+
     @Transaction
     suspend fun replaceLibrary(games: List<GameEntity>) {
         deleteAll()
