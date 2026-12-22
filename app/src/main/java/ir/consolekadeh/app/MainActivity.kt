@@ -500,6 +500,14 @@ private fun ConsoleKadehScreen(
                             label = { Text("همه (${games.size})") }
                         )
                     }
+                    item {
+                        val unknownCount = games.count { it.system == ConsoleSystem.UNKNOWN }
+                        FilterChip(
+                            selected == ConsoleSystem.UNKNOWN,
+                            { selected = ConsoleSystem.UNKNOWN },
+                            label = { Text("نامشخص ($unknownCount)") }
+                        )
+                    }
                     items(listOf(ConsoleSystem.PS1, ConsoleSystem.PS2, ConsoleSystem.N64, ConsoleSystem.PSP,
                         ConsoleSystem.GAMECUBE, ConsoleSystem.WII, ConsoleSystem.SWITCH)) { system ->
                         val systemCount = games.count { it.system == system }
