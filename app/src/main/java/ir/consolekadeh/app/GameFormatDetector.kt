@@ -11,7 +11,8 @@ data class DetectedGame(
     val discUris: List<String> = listOf(uri),
     val coverUri: String? = null,
     val favorite: Boolean = false,
-    val manualSystem: Boolean = false
+    val manualSystem: Boolean = false,
+    val customName: String? = null
 )
 
 object GameFormatDetector {
