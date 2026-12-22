@@ -697,11 +697,13 @@ private fun ConsoleKadehScreen(
     var editedNotes by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<ConsoleSystem?>(null) }
     var favoritesOnly by remember { mutableStateOf(false) }
+    var multiDiscOnly by remember { mutableStateOf(false) }
     var favoritesFirst by remember { mutableStateOf(false) }
     var sortDescending by remember { mutableStateOf(false) }
     val filtered = games.filter {
         (selected == null || it.system == selected) &&
         (!favoritesOnly || it.favorite) &&
+        (!multiDiscOnly || it.discUris.size > 1) &&
         (query.isBlank() || it.name.contains(query.trim(), true) ||
             it.extension.contains(query.trim(), true) || it.system.title.contains(query.trim(), true))
     }
@@ -841,11 +843,21 @@ private fun ConsoleKadehScreen(
                         Text(if (sortDescending) "مرتب‌سازی: ی تا الف ↓" else "مرتب‌سازی: الف تا ی ↑")
                     }
                 }
-                FilterChip(
-                    selected = favoritesFirst,
-                    onClick = { favoritesFirst = !favoritesFirst },
-                    label = { Text(if (favoritesFirst) "⭐ علاقه‌مندی‌ها در ابتدا" else "نمایش علاقه‌مندی‌ها در ابتدا") }
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = multiDiscOnly,
+                        onClick = { multiDiscOnly = !multiDiscOnly },
+                        label = { Text("چنددیسکی (" + games.count { it.discUris.size > 1 } + ")") }
+                    )
+                    FilterChip(
+                        selected = favoritesFirst,
+                        onClick = { favoritesFirst = !favoritesFirst },
+                        label = { Text(if (favoritesFirst) "⭐ علاقه‌مندی‌ها در ابتدا" else "نمایش علاقه‌مندی‌ها در ابتدا") }
+                    )
+                }
                 if (scanning) LinearProgressIndicator(Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
