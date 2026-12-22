@@ -21,7 +21,8 @@ data class GameEntity(
     val extension: String,
     @ColumnInfo(defaultValue = "''") val discUris: String = "",
     val coverUri: String? = null,
-    @ColumnInfo(defaultValue = "0") val favorite: Boolean = false
+    @ColumnInfo(defaultValue = "0") val favorite: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val manualSystem: Boolean = false
 )
 
 @Dao
@@ -44,7 +45,7 @@ interface GameDao {
     @Query("UPDATE games SET favorite = :favorite WHERE uri = :gameUri")
     suspend fun updateFavorite(gameUri: String, favorite: Boolean)
 
-    @Query("UPDATE games SET system = :system WHERE uri = :gameUri")
+    @Query("UPDATE games SET system = :system, manualSystem = 1 WHERE uri = :gameUri")
     suspend fun updateSystem(gameUri: String, system: String)
 
     @Transaction
@@ -54,11 +55,17 @@ interface GameDao {
     }
 }
 
-@Database(entities = [GameEntity::class], version = 4, exportSchema = false)
+@Database(entities = [GameEntity::class], version = 5, exportSchema = false)
 abstract class ConsoleDatabase : RoomDatabase() {
     abstract fun gameDao(): GameDao
 
     companion object {
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE games ADD COLUMN manualSystem INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         val MIGRATION_3_4 = object : Migration(3, 4) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE games ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0")
