@@ -143,6 +143,7 @@ class MainActivity : ComponentActivity() {
                 { uri -> openGameWithInstalledApp(uri) },
                 { uri -> getFileInfo(uri) },
                 { gameUri -> selectedCoverTarget = gameUri; coverPicker.launch(arrayOf("image/*")) },
+                { uri -> removeGameCover(uri) },
                 { gameUri, name -> searchOnlineCovers(gameUri, name) },
                 { candidate -> saveOnlineCover(candidate) },
                 { coverCandidates = emptyList(); coverSearchError = null },
@@ -153,7 +154,6 @@ class MainActivity : ComponentActivity() {
                 { uri -> removeFromLibrary(uri) },
                 { shareLibraryCatalog() },
                 { exportLibraryCsv() },
-                { uri -> removeGameCover(uri) },
                 { exportLibraryBackup() },
                 { backupImporter.launch(arrayOf("application/json", "text/*", "*/*")) }
             )
