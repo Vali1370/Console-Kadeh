@@ -165,7 +165,8 @@ class MainActivity : ComponentActivity() {
                 { cleanupUnusedCoverCache() },
                 { loadLibraryStats() },
                 { uris, favorite -> setFavoritesBulk(uris, favorite) },
-                { uris -> removeGamesBulk(uris) }
+                { uris -> removeGamesBulk(uris) },
+                { uris -> shareSelectedGames(uris) }
             )
         }
         lifecycleScope.launch(Dispatchers.IO) {
@@ -250,6 +251,31 @@ class MainActivity : ComponentActivity() {
             putExtra(Intent.EXTRA_TEXT, lines.joinToString("\n"))
         }
         startActivity(Intent.createChooser(send, "اشتراک‌گذاری فهرست بازی‌ها"))
+    }
+
+    private fun shareSelectedGames(uris: List<String>) {
+        val selected = scanned.filter { it.uri in uris }
+        if (selected.isEmpty()) {
+            Toast.makeText(this, "بازی‌ای برای اشتراک‌گذاری انتخاب نشده است.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val grouped = selected.groupBy { it.system.title }.toSortedMap()
+        val lines = mutableListOf("بازی‌های انتخاب‌شده از کنسول کده", "تعداد کل: ${selected.size}", "")
+        grouped.forEach { (system, games) ->
+            lines += "【$system】"
+            games.sortedBy { it.name.lowercase() }.forEach { game ->
+                val discs = if (game.discUris.size > 1) " (${game.discUris.size} دیسک)" else ""
+                val favorite = if (game.favorite) " ★" else ""
+                lines += "• ${game.name} — ${game.extension}$discs$favorite"
+            }
+            lines += ""
+        }
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "بازی‌های انتخاب‌شده از کنسول کده")
+            putExtra(Intent.EXTRA_TEXT, lines.joinToString("\n"))
+        }
+        startActivity(Intent.createChooser(send, "اشتراک‌گذاری بازی‌های انتخاب‌شده"))
     }
 
     private fun csvEscape(value: String): String {
@@ -713,7 +739,8 @@ private fun ConsoleKadehScreen(
     onCleanupCoverCache: () -> Unit,
     onLoadLibraryStats: () -> Unit,
     onBulkFavorite: (List<String>, Boolean) -> Unit,
-    onBulkRemove: (List<String>) -> Unit
+    onBulkRemove: (List<String>) -> Unit,
+    onBulkShare: (List<String>) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var confirmCleanupCovers by remember { mutableStateOf(false) }
@@ -917,6 +944,11 @@ private fun ConsoleKadehScreen(
                         OutlinedButton(onClick = { onBulkFavorite(selectedGameUris.toList(), false); selectedGameUris = emptySet(); selectionMode = false }, modifier = Modifier.weight(1f)) {
                             Text("حذف از علاقه‌مندی")
                         }
+                    }
+                    OutlinedButton(onClick = { onBulkShare(selectedGameUris.toList()) }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.Share, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("اشتراک‌گذاری انتخاب‌شده‌ها")
                     }
                     OutlinedButton(onClick = { confirmBulkRemove = true }, modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
