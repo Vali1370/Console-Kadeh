@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Gamepad
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Image
 import coil.compose.AsyncImage
 import androidx.compose.material3.*
@@ -93,7 +94,8 @@ class MainActivity : ComponentActivity() {
                 { candidate -> saveOnlineCover(candidate) },
                 { coverCandidates = emptyList(); coverSearchError = null },
                 { uri, favorite -> setFavorite(uri, favorite) },
-                { uri -> removeFromLibrary(uri) }
+                { uri -> removeFromLibrary(uri) },
+                { shareLibraryCatalog() }
             )
         }
         lifecycleScope.launch(Dispatchers.IO) {
@@ -154,6 +156,30 @@ class MainActivity : ComponentActivity() {
                 Toast.makeText(this@MainActivity, "ذخیره کاور انجام نشد؛ دوباره تلاش کن.", Toast.LENGTH_LONG).show()
             }
         }
+    }
+
+    private fun shareLibraryCatalog() {
+        if (scanned.isEmpty()) {
+            Toast.makeText(this, "کتابخانه خالی است؛ چیزی برای اشتراک‌گذاری وجود ندارد.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val grouped = scanned.groupBy { it.system.title }.toSortedMap()
+        val lines = mutableListOf("فهرست بازی‌های کنسول کده", "تعداد کل: ${scanned.size}", "")
+        grouped.forEach { (system, games) ->
+            lines += "【$system】"
+            games.sortedBy { it.name.lowercase() }.forEach { game ->
+                val discs = if (game.discUris.size > 1) " (${game.discUris.size} دیسک)" else ""
+                val favorite = if (game.favorite) " ★" else ""
+                lines += "• ${game.name} — ${game.extension}$discs$favorite"
+            }
+            lines += ""
+        }
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "فهرست بازی‌های کنسول کده")
+            putExtra(Intent.EXTRA_TEXT, lines.joinToString("\n"))
+        }
+        startActivity(Intent.createChooser(send, "اشتراک‌گذاری فهرست بازی‌ها"))
     }
 
     private fun removeFromLibrary(gameUri: String) {
@@ -340,7 +366,8 @@ private fun ConsoleKadehScreen(
     onSelectOnlineCover: (CoverCandidate) -> Unit,
     onDismissCoverSearch: () -> Unit,
     onToggleFavorite: (String, Boolean) -> Unit,
-    onRemoveGame: (String) -> Unit
+    onRemoveGame: (String) -> Unit,
+    onShareCatalog: () -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var selectedGame by remember { mutableStateOf<DetectedGame?>(null) }
@@ -389,6 +416,12 @@ private fun ConsoleKadehScreen(
                                 Spacer(Modifier.width(6.dp))
                                 Text("اسکن مجدد")
                             }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(onClick = onShareCatalog, modifier = Modifier.fillMaxWidth(), enabled = games.isNotEmpty()) {
+                            Icon(Icons.Default.Share, null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("اشتراک‌گذاری فهرست بازی‌ها")
                         }
                     }
                 }
