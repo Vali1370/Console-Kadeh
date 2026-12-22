@@ -10,7 +10,8 @@ data class DetectedGame(
     val name: String, val system: ConsoleSystem, val extension: String, val uri: String,
     val discUris: List<String> = listOf(uri),
     val coverUri: String? = null,
-    val favorite: Boolean = false
+    val favorite: Boolean = false,
+    val manualSystem: Boolean = false
 )
 
 object GameFormatDetector {
