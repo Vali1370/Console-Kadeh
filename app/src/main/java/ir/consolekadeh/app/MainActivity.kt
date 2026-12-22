@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
     private var selectedFolder by mutableStateOf("هنوز پوشه‌ای انتخاب نشده")
     private val database by lazy {
         Room.databaseBuilder(applicationContext, ConsoleDatabase::class.java, "console-kadeh.db")
-            .addMigrations(ConsoleDatabase.MIGRATION_1_2, ConsoleDatabase.MIGRATION_2_3, ConsoleDatabase.MIGRATION_3_4)
+            .addMigrations(ConsoleDatabase.MIGRATION_1_2, ConsoleDatabase.MIGRATION_2_3, ConsoleDatabase.MIGRATION_3_4, ConsoleDatabase.MIGRATION_4_5)
             .build()
     }
     private val preferences by lazy {
@@ -124,7 +124,7 @@ class MainActivity : ComponentActivity() {
                 val system = runCatching { ConsoleSystem.valueOf(entity.system) }.getOrNull()
                 system?.let {
                     val discs = entity.discUris.split("\n").filter { value -> value.isNotBlank() }.ifEmpty { listOf(entity.uri) }
-                    DetectedGame(entity.name, it, entity.extension, entity.uri, discs, entity.coverUri, entity.favorite)
+                    DetectedGame(entity.name, it, entity.extension, entity.uri, discs, entity.coverUri, entity.favorite, entity.manualSystem)
                 }
             }
             withContext(Dispatchers.Main) { scanned.clear(); scanned.addAll(cached) }
@@ -392,10 +392,10 @@ class MainActivity : ComponentActivity() {
                 val previousGames = database.gameDao().getAll().associateBy { it.uri }
                 val withCovers = unique.map { game ->
                     val previous = previousGames[game.uri]
-                    game.copy(coverUri = previous?.coverUri, favorite = previous?.favorite ?: false)
+                    game.copy(system = if (previous?.manualSystem == true) ConsoleSystem.valueOf(previous.system) else game.system, coverUri = previous?.coverUri, favorite = previous?.favorite ?: false, manualSystem = previous?.manualSystem ?: false)
                 }
                 database.gameDao().replaceLibrary(withCovers.map { game ->
-                    GameEntity(game.uri, game.name, game.system.name, game.extension, game.discUris.joinToString("\n"), game.coverUri, game.favorite)
+                    GameEntity(game.uri, game.name, game.system.name, game.extension, game.discUris.joinToString("\n"), game.coverUri, game.favorite, game.manualSystem)
                 })
                 withContext(Dispatchers.Main) {
                     scanned.clear()
