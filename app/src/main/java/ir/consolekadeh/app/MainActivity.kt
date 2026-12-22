@@ -338,7 +338,8 @@ private fun ConsoleKadehScreen(
     val filtered = games.filter {
         (selected == null || it.system == selected) &&
         (!favoritesOnly || it.favorite) &&
-        it.name.contains(query, true)
+        (query.isBlank() || it.name.contains(query.trim(), true) ||
+            it.extension.contains(query.trim(), true) || it.system.title.contains(query.trim(), true))
     }
     val visible = filtered.sortedBy { it.name.lowercase() }.let { sorted ->
         if (sortDescending) sorted.asReversed() else sorted
