@@ -277,8 +277,9 @@ class MainActivity : ComponentActivity() {
     private fun loadLibraryStats() {
         libraryStats = null
         libraryStatsLoading = true
+        val gamesSnapshot = scanned.toList()
         lifecycleScope.launch(Dispatchers.IO) {
-            val uniqueFiles = scanned.flatMap { it.discUris }.distinct()
+            val uniqueFiles = gamesSnapshot.flatMap { it.discUris }.distinct()
             var totalBytes = 0L
             var knownFiles = 0
             uniqueFiles.forEach { value ->
@@ -289,12 +290,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
             val lines = buildList {
-                add("تعداد بازی‌ها: ${scanned.size}")
+                add("تعداد بازی‌ها: ${gamesSnapshot.size}")
                 add("تعداد فایل‌های دیسک: ${uniqueFiles.size}")
                 add("حجم فایل‌های قابل‌اندازه‌گیری: ${formatLibraryBytes(totalBytes)}")
                 add("فایل‌های دارای حجم مشخص: $knownFiles از ${uniqueFiles.size}")
-                ConsoleSystem.values().filter { system -> scanned.any { it.system == system } }.forEach { system ->
-                    val count = scanned.count { it.system == system }
+                ConsoleSystem.values().filter { system -> gamesSnapshot.any { it.system == system } }.forEach { system ->
+                    val count = gamesSnapshot.count { it.system == system }
                     add("${system.title}: $count بازی")
                 }
             }
