@@ -34,6 +34,7 @@ import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.lifecycleScope
 import androidx.room.Room
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -46,6 +47,7 @@ class MainActivity : ComponentActivity() {
     private var scanning by mutableStateOf(false)
     private var libraryStats by mutableStateOf<String?>(null)
     private var libraryStatsLoading by mutableStateOf(false)
+    private var libraryStatsJob: Job? = null
     private var selectedFolder by mutableStateOf("هنوز پوشه‌ای انتخاب نشده")
     private val database by lazy {
         Room.databaseBuilder(applicationContext, ConsoleDatabase::class.java, "console-kadeh.db")
@@ -141,7 +143,7 @@ class MainActivity : ComponentActivity() {
                 scanned, scanning, selectedFolder,
                 coverSearching, coverCandidates, coverSearchError,
                 libraryStats, libraryStatsLoading,
-                { libraryStats = null },
+                { dismissLibraryStats() },
                 { picker.launch(null) },
                 { rescanSavedFolder() },
                 { uri -> openGameWithInstalledApp(uri) },
@@ -275,11 +277,19 @@ class MainActivity : ComponentActivity() {
 
 
 
+    private fun dismissLibraryStats() {
+        libraryStatsJob?.cancel()
+        libraryStatsJob = null
+        libraryStats = null
+        libraryStatsLoading = false
+    }
+
     private fun loadLibraryStats() {
+        libraryStatsJob?.cancel()
         libraryStats = null
         libraryStatsLoading = true
         val gamesSnapshot = scanned.toList()
-        lifecycleScope.launch(Dispatchers.IO) {
+        libraryStatsJob = lifecycleScope.launch(Dispatchers.IO) {
             val uniqueFiles = gamesSnapshot.flatMap { it.discUris }.distinct()
             var totalBytes = 0L
             var knownFiles = 0
