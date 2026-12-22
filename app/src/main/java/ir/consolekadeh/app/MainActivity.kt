@@ -655,6 +655,7 @@ private fun ConsoleKadehScreen(
     games: List<DetectedGame>, scanning: Boolean, folder: String,
     coverSearching: Boolean, coverCandidates: List<CoverCandidate>, coverSearchError: String?,
     libraryStats: String?, libraryStatsLoading: Boolean,
+    onDismissLibraryStats: () -> Unit,
     onPick: () -> Unit, onRescan: () -> Unit, onOpenDisc: (String) -> Unit,
     onFileInfo: (String) -> String,
     onChooseCover: (String) -> Unit,
@@ -980,7 +981,7 @@ private fun ConsoleKadehScreen(
         }
         if (libraryStatsLoading || libraryStats != null) {
             AlertDialog(
-                onDismissRequest = { libraryStats = null },
+                onDismissRequest = onDismissLibraryStats,
                 title = { Text("آمار کتابخانه") },
                 text = {
                     if (libraryStatsLoading) {
@@ -992,7 +993,7 @@ private fun ConsoleKadehScreen(
                         Text(libraryStats.orEmpty())
                     }
                 },
-                confirmButton = { TextButton(onClick = { libraryStats = null }) { Text("بستن") } },
+                confirmButton = { TextButton(onClick = onDismissLibraryStats) { Text("بستن") } },
                 containerColor = Panel
             )
         }
