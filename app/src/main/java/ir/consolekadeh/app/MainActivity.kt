@@ -334,10 +334,14 @@ private fun ConsoleKadehScreen(
     var selectedGame by remember { mutableStateOf<DetectedGame?>(null) }
     var selected by remember { mutableStateOf<ConsoleSystem?>(null) }
     var favoritesOnly by remember { mutableStateOf(false) }
-    val visible = games.filter {
+    var sortDescending by remember { mutableStateOf(false) }
+    val filtered = games.filter {
         (selected == null || it.system == selected) &&
         (!favoritesOnly || it.favorite) &&
         it.name.contains(query, true)
+    }
+    val visible = filtered.sortedBy { it.name.lowercase() }.let { sorted ->
+        if (sortDescending) sorted.asReversed() else sorted
     }
     MaterialTheme(colorScheme = darkColorScheme(
         primary = Accent, background = Bg, surface = Panel,
@@ -408,12 +412,19 @@ private fun ConsoleKadehScreen(
                         )
                     }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     FilterChip(
                         selected = favoritesOnly,
                         onClick = { favoritesOnly = !favoritesOnly },
                         label = { Text("⭐ علاقه‌مندی‌ها (${games.count { it.favorite }})") }
                     )
+                    TextButton(onClick = { sortDescending = !sortDescending }) {
+                        Text(if (sortDescending) "مرتب‌سازی: ی تا الف ↓" else "مرتب‌سازی: الف تا ی ↑")
+                    }
                 }
                 if (scanning) LinearProgressIndicator(Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
