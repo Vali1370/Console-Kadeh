@@ -935,6 +935,7 @@ private fun ConsoleKadehScreen(
     var favoritesOnly by remember { mutableStateOf(false) }
     var multiDiscOnly by remember { mutableStateOf(false) }
     var missingCoverOnly by remember { mutableStateOf(false) }
+    var notesFilter by remember { mutableStateOf(0) } // 0=all, 1=has notes, 2=no notes
     var favoritesFirst by remember { mutableStateOf(false) }
     var sortDescending by remember { mutableStateOf(false) }
     var selectionMode by remember { mutableStateOf(false) }
@@ -957,6 +958,7 @@ private fun ConsoleKadehScreen(
         (!favoritesOnly || it.favorite) &&
         (!multiDiscOnly || it.discUris.size > 1) &&
         (!missingCoverOnly || it.coverUri.isNullOrBlank()) &&
+        (notesFilter == 0 || (notesFilter == 1 && it.notes.isNotBlank()) || (notesFilter == 2 && it.notes.isBlank())) &&
         (query.isBlank() || it.name.contains(query.trim(), true) ||
             it.extension.contains(query.trim(), true) || it.system.title.contains(query.trim(), true))
     }
@@ -1095,6 +1097,21 @@ private fun ConsoleKadehScreen(
                     TextButton(onClick = { sortDescending = !sortDescending }) {
                         Text(if (sortDescending) "مرتب‌سازی: ی تا الف ↓" else "مرتب‌سازی: الف تا ی ↑")
                     }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = notesFilter == 1,
+                        onClick = { notesFilter = if (notesFilter == 1) 0 else 1 },
+                        label = { Text("دارای یادداشت (" + games.count { it.notes.isNotBlank() } + ")") }
+                    )
+                    FilterChip(
+                        selected = notesFilter == 2,
+                        onClick = { notesFilter = if (notesFilter == 2) 0 else 2 },
+                        label = { Text("بدون یادداشت (" + games.count { it.notes.isBlank() } + ")") }
+                    )
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
