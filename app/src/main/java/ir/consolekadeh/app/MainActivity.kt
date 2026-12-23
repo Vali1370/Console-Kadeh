@@ -168,7 +168,8 @@ class MainActivity : ComponentActivity() {
                 { uris -> removeGamesBulk(uris) },
                 { uris -> shareSelectedGames(uris) },
                 { uris -> exportSelectedGamesCsv(uris) },
-                { uris -> exportSelectedGamesBackup(uris) }
+                { uris -> exportSelectedGamesBackup(uris) },
+                { uris, system -> setGameSystemsBulk(uris, system) }
             )
         }
         lifecycleScope.launch(Dispatchers.IO) {
@@ -602,6 +603,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun setGameSystemsBulk(gameUris: List<String>, system: ConsoleSystem) {
+        if (gameUris.isEmpty()) return
+        lifecycleScope.launch(Dispatchers.IO) {
+            database.gameDao().updateSystems(gameUris, system.name)
+            withContext(Dispatchers.Main) {
+                gameUris.forEach { uri ->
+                    val index = scanned.indexOfFirst { it.uri == uri }
+                    if (index >= 0) scanned[index] = scanned[index].copy(system = system, manualSystem = true)
+                }
+                Toast.makeText(this@MainActivity, "کنسول ${gameUris.size} بازی به ${system.title} تغییر کرد.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     private fun setGameSystem(gameUri: String, system: ConsoleSystem) {
         lifecycleScope.launch(Dispatchers.IO) {
             database.gameDao().updateSystem(gameUri, system.name)
@@ -794,7 +809,8 @@ private fun ConsoleKadehScreen(
     onBulkRemove: (List<String>) -> Unit,
     onBulkShare: (List<String>) -> Unit,
     onBulkExportCsv: (List<String>) -> Unit,
-    onBulkExportBackup: (List<String>) -> Unit
+    onBulkExportBackup: (List<String>) -> Unit,
+    onBulkChangeSystem: (List<String>, ConsoleSystem) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var confirmCleanupCovers by remember { mutableStateOf(false) }
@@ -814,6 +830,7 @@ private fun ConsoleKadehScreen(
     var selectionMode by remember { mutableStateOf(false) }
     var selectedGameUris by remember { mutableStateOf<Set<String>>(emptySet()) }
     var confirmBulkRemove by remember { mutableStateOf(false) }
+    var showBulkSystemPicker by remember { mutableStateOf(false) }
     val filtered = games.filter {
         (selected == null || it.system == selected) &&
         (!favoritesOnly || it.favorite) &&
@@ -999,6 +1016,9 @@ private fun ConsoleKadehScreen(
                             Text("حذف از علاقه‌مندی")
                         }
                     }
+                    OutlinedButton(onClick = { showBulkSystemPicker = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("تغییر کنسول بازی‌های انتخاب‌شده")
+                    }
                     OutlinedButton(onClick = { onBulkShare(selectedGameUris.toList()) }, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Default.Share, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
@@ -1080,6 +1100,31 @@ private fun ConsoleKadehScreen(
                     }
                 }
             }
+        }
+        if (showBulkSystemPicker) {
+            AlertDialog(
+                onDismissRequest = { showBulkSystemPicker = false },
+                title = { Text("تغییر کنسول بازی‌های انتخاب‌شده") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("${selectedGameUris.size} بازی انتخاب شده‌اند.")
+                        listOf(ConsoleSystem.PS1, ConsoleSystem.PS2, ConsoleSystem.N64, ConsoleSystem.PSP,
+                            ConsoleSystem.GAMECUBE, ConsoleSystem.WII, ConsoleSystem.SWITCH).forEach { system ->
+                            OutlinedButton(
+                                onClick = {
+                                    onBulkChangeSystem(selectedGameUris.toList(), system)
+                                    selectedGameUris = emptySet()
+                                    selectionMode = false
+                                    showBulkSystemPicker = false
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text(system.title) }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showBulkSystemPicker = false }) { Text("انصراف") } },
+                containerColor = Panel
+            )
         }
         if (confirmBulkRemove) {
             AlertDialog(
