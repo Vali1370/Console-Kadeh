@@ -931,6 +931,7 @@ private fun ConsoleKadehScreen(
     var showBulkReplaceDialog by remember { mutableStateOf(false) }
     var bulkFindText by remember { mutableStateOf("") }
     var bulkReplaceText by remember { mutableStateOf("") }
+    var showBulkReplacePreview by remember { mutableStateOf(false) }
     val filtered = games.filter {
         (selected == null || it.system == selected) &&
         (!favoritesOnly || it.favorite) &&
@@ -1275,6 +1276,12 @@ private fun ConsoleKadehScreen(
                 containerColor = Panel
             )
         }
+        val replaceMatches = if (bulkFindText.isBlank()) emptyList() else games
+            .filter { it.uri in selectedGameUris && it.name.contains(bulkFindText.trim(), ignoreCase = true) }
+            .map { game ->
+                val changed = game.name.replace(bulkFindText.trim(), bulkReplaceText.trim(), ignoreCase = true).trim()
+                game.name to changed.ifBlank { "(نام خالی؛ نام اصلی نمایش داده می‌شود)" }
+            }
         if (showBulkReplaceDialog) {
             AlertDialog(
                 onDismissRequest = { showBulkReplaceDialog = false },
@@ -1296,20 +1303,61 @@ private fun ConsoleKadehScreen(
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
+                        Text("پس از وارد کردن عبارت، پیش‌نمایش را ببین.")
                     }
                 },
                 confirmButton = {
                     TextButton(
                         enabled = bulkFindText.isNotBlank(),
                         onClick = {
+                            showBulkReplaceDialog = false
+                            showBulkReplacePreview = true
+                        }
+                    ) { Text("پیش‌نمایش") }
+                },
+                dismissButton = { TextButton(onClick = { showBulkReplaceDialog = false }) { Text("انصراف") } },
+                containerColor = Panel
+            )
+        }
+        if (showBulkReplacePreview) {
+            AlertDialog(
+                onDismissRequest = { showBulkReplacePreview = false },
+                title = { Text("پیش‌نمایش جایگزینی") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("تعداد بازی‌های دارای عبارت: ${replaceMatches.size} از ${selectedGameUris.size}")
+                        if (replaceMatches.isEmpty()) {
+                            Text("هیچ نامی با این عبارت پیدا نشد.")
+                        } else {
+                            Text("نمونه تغییرات (حداکثر ۵ مورد):", color = Color.LightGray)
+                            replaceMatches.take(5).forEach { (before, after) ->
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(before, fontWeight = FontWeight.SemiBold)
+                                    Text("← $after", color = Accent)
+                                }
+                            }
+                            if (replaceMatches.size > 5) Text("و ${replaceMatches.size - 5} مورد دیگر…", color = Color.LightGray)
+                            Text("فایل‌های بازی تغییر نمی‌کنند.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = replaceMatches.isNotEmpty(),
+                        onClick = {
                             onBulkReplaceNameText(selectedGameUris.toList(), bulkFindText, bulkReplaceText)
                             selectedGameUris = emptySet()
                             selectionMode = false
-                            showBulkReplaceDialog = false
+                            showBulkReplacePreview = false
                         }
-                    ) { Text("جایگزینی") }
+                    ) { Text("تأیید و اعمال") }
                 },
-                dismissButton = { TextButton(onClick = { showBulkReplaceDialog = false }) { Text("انصراف") } },
+                dismissButton = {
+                    TextButton(onClick = {
+                        showBulkReplacePreview = false
+                        showBulkReplaceDialog = true
+                    }) { Text("بازگشت") }
+                },
                 containerColor = Panel
             )
         }
