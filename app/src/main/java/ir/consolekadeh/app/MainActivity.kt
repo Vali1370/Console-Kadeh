@@ -169,7 +169,8 @@ class MainActivity : ComponentActivity() {
                 { uris -> shareSelectedGames(uris) },
                 { uris -> exportSelectedGamesCsv(uris) },
                 { uris -> exportSelectedGamesBackup(uris) },
-                { uris, system -> setGameSystemsBulk(uris, system) }
+                { uris, system -> setGameSystemsBulk(uris, system) },
+                { uris, prefix -> addBulkNamePrefix(uris, prefix) }
             )
         }
         lifecycleScope.launch(Dispatchers.IO) {
@@ -603,6 +604,27 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun addBulkNamePrefix(gameUris: List<String>, prefix: String) {
+        val cleanPrefix = prefix.trim()
+        if (gameUris.isEmpty() || cleanPrefix.isBlank()) return
+        lifecycleScope.launch(Dispatchers.IO) {
+            val entities = database.gameDao().getAll().filter { it.uri in gameUris }
+            val updatedNames = entities.mapNotNull { entity ->
+                val currentName = entity.customName ?: entity.name
+                if (currentName.startsWith(cleanPrefix, ignoreCase = true)) null
+                else entity.uri to "$cleanPrefix $currentName"
+            }
+            updatedNames.forEach { (uri, name) -> database.gameDao().updateCustomName(uri, name) }
+            withContext(Dispatchers.Main) {
+                updatedNames.forEach { (uri, name) ->
+                    val index = scanned.indexOfFirst { it.uri == uri }
+                    if (index >= 0) scanned[index] = scanned[index].copy(name = name, customName = name)
+                }
+                Toast.makeText(this@MainActivity, "پیشوند به ${updatedNames.size} بازی اضافه شد.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     private fun setGameSystemsBulk(gameUris: List<String>, system: ConsoleSystem) {
         if (gameUris.isEmpty()) return
         lifecycleScope.launch(Dispatchers.IO) {
@@ -810,7 +832,8 @@ private fun ConsoleKadehScreen(
     onBulkShare: (List<String>) -> Unit,
     onBulkExportCsv: (List<String>) -> Unit,
     onBulkExportBackup: (List<String>) -> Unit,
-    onBulkChangeSystem: (List<String>, ConsoleSystem) -> Unit
+    onBulkChangeSystem: (List<String>, ConsoleSystem) -> Unit,
+    onBulkAddNamePrefix: (List<String>, String) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var confirmCleanupCovers by remember { mutableStateOf(false) }
@@ -831,6 +854,8 @@ private fun ConsoleKadehScreen(
     var selectedGameUris by remember { mutableStateOf<Set<String>>(emptySet()) }
     var confirmBulkRemove by remember { mutableStateOf(false) }
     var showBulkSystemPicker by remember { mutableStateOf(false) }
+    var showBulkPrefixDialog by remember { mutableStateOf(false) }
+    var bulkNamePrefix by remember { mutableStateOf("") }
     val filtered = games.filter {
         (selected == null || it.system == selected) &&
         (!favoritesOnly || it.favorite) &&
@@ -1016,6 +1041,9 @@ private fun ConsoleKadehScreen(
                             Text("حذف از علاقه‌مندی")
                         }
                     }
+                    OutlinedButton(onClick = { bulkNamePrefix = ""; showBulkPrefixDialog = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("افزودن پیشوند به نام بازی‌ها")
+                    }
                     OutlinedButton(onClick = { showBulkSystemPicker = true }, modifier = Modifier.fillMaxWidth()) {
                         Text("تغییر کنسول بازی‌های انتخاب‌شده")
                     }
@@ -1100,6 +1128,37 @@ private fun ConsoleKadehScreen(
                     }
                 }
             }
+        }
+        if (showBulkPrefixDialog) {
+            AlertDialog(
+                onDismissRequest = { showBulkPrefixDialog = false },
+                title = { Text("افزودن پیشوند گروهی") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("این متن ابتدای نام ${selectedGameUris.size} بازی انتخاب‌شده قرار می‌گیرد. نام فایل‌های اصلی تغییر نمی‌کند.")
+                        OutlinedTextField(
+                            value = bulkNamePrefix,
+                            onValueChange = { bulkNamePrefix = it },
+                            label = { Text("پیشوند دلخواه") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = bulkNamePrefix.isNotBlank(),
+                        onClick = {
+                            onBulkAddNamePrefix(selectedGameUris.toList(), bulkNamePrefix)
+                            selectedGameUris = emptySet()
+                            selectionMode = false
+                            showBulkPrefixDialog = false
+                        }
+                    ) { Text("اعمال") }
+                },
+                dismissButton = { TextButton(onClick = { showBulkPrefixDialog = false }) { Text("انصراف") } },
+                containerColor = Panel
+            )
         }
         if (showBulkSystemPicker) {
             AlertDialog(
