@@ -170,7 +170,9 @@ class MainActivity : ComponentActivity() {
                 { uris -> exportSelectedGamesCsv(uris) },
                 { uris -> exportSelectedGamesBackup(uris) },
                 { uris, system -> setGameSystemsBulk(uris, system) },
-                { uris, prefix -> addBulkNamePrefix(uris, prefix) }
+                { uris, prefix -> addBulkNamePrefix(uris, prefix) },
+                { uris, suffix -> addBulkNameSuffix(uris, suffix) },
+                { uris -> restoreBulkOriginalNames(uris) }
             )
         }
         lifecycleScope.launch(Dispatchers.IO) {
@@ -625,6 +627,42 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun addBulkNameSuffix(gameUris: List<String>, suffix: String) {
+        val cleanSuffix = suffix.trim()
+        if (gameUris.isEmpty() || cleanSuffix.isBlank()) return
+        lifecycleScope.launch(Dispatchers.IO) {
+            val entities = database.gameDao().getAll().filter { it.uri in gameUris }
+            val updatedNames = entities.mapNotNull { entity ->
+                val currentName = entity.customName ?: entity.name
+                if (currentName.endsWith(cleanSuffix, ignoreCase = true)) null
+                else entity.uri to "$currentName $cleanSuffix"
+            }
+            updatedNames.forEach { (uri, name) -> database.gameDao().updateCustomName(uri, name) }
+            withContext(Dispatchers.Main) {
+                updatedNames.forEach { (uri, name) ->
+                    val index = scanned.indexOfFirst { it.uri == uri }
+                    if (index >= 0) scanned[index] = scanned[index].copy(name = name, customName = name)
+                }
+                Toast.makeText(this@MainActivity, "پسوند به ${updatedNames.size} بازی اضافه شد.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun restoreBulkOriginalNames(gameUris: List<String>) {
+        if (gameUris.isEmpty()) return
+        lifecycleScope.launch(Dispatchers.IO) {
+            val entities = database.gameDao().getAll().filter { it.uri in gameUris && it.customName != null }
+            entities.forEach { entity -> database.gameDao().updateCustomName(entity.uri, null) }
+            withContext(Dispatchers.Main) {
+                entities.forEach { entity ->
+                    val index = scanned.indexOfFirst { it.uri == entity.uri }
+                    if (index >= 0) scanned[index] = scanned[index].copy(name = entity.name, customName = null)
+                }
+                Toast.makeText(this@MainActivity, "نام اصلی ${entities.size} بازی بازگردانی شد.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     private fun setGameSystemsBulk(gameUris: List<String>, system: ConsoleSystem) {
         if (gameUris.isEmpty()) return
         lifecycleScope.launch(Dispatchers.IO) {
@@ -833,7 +871,9 @@ private fun ConsoleKadehScreen(
     onBulkExportCsv: (List<String>) -> Unit,
     onBulkExportBackup: (List<String>) -> Unit,
     onBulkChangeSystem: (List<String>, ConsoleSystem) -> Unit,
-    onBulkAddNamePrefix: (List<String>, String) -> Unit
+    onBulkAddNamePrefix: (List<String>, String) -> Unit,
+    onBulkAddNameSuffix: (List<String>, String) -> Unit,
+    onBulkRestoreNames: (List<String>) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var confirmCleanupCovers by remember { mutableStateOf(false) }
@@ -856,6 +896,9 @@ private fun ConsoleKadehScreen(
     var showBulkSystemPicker by remember { mutableStateOf(false) }
     var showBulkPrefixDialog by remember { mutableStateOf(false) }
     var bulkNamePrefix by remember { mutableStateOf("") }
+    var showBulkSuffixDialog by remember { mutableStateOf(false) }
+    var bulkNameSuffix by remember { mutableStateOf("") }
+    var confirmBulkRestoreNames by remember { mutableStateOf(false) }
     val filtered = games.filter {
         (selected == null || it.system == selected) &&
         (!favoritesOnly || it.favorite) &&
@@ -1044,6 +1087,12 @@ private fun ConsoleKadehScreen(
                     OutlinedButton(onClick = { bulkNamePrefix = ""; showBulkPrefixDialog = true }, modifier = Modifier.fillMaxWidth()) {
                         Text("افزودن پیشوند به نام بازی‌ها")
                     }
+                    OutlinedButton(onClick = { bulkNameSuffix = ""; showBulkSuffixDialog = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("افزودن پسوند به نام بازی‌ها")
+                    }
+                    OutlinedButton(onClick = { confirmBulkRestoreNames = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("بازگرداندن نام اصلی بازی‌ها")
+                    }
                     OutlinedButton(onClick = { showBulkSystemPicker = true }, modifier = Modifier.fillMaxWidth()) {
                         Text("تغییر کنسول بازی‌های انتخاب‌شده")
                     }
@@ -1157,6 +1206,54 @@ private fun ConsoleKadehScreen(
                     ) { Text("اعمال") }
                 },
                 dismissButton = { TextButton(onClick = { showBulkPrefixDialog = false }) { Text("انصراف") } },
+                containerColor = Panel
+            )
+        }
+        if (showBulkSuffixDialog) {
+            AlertDialog(
+                onDismissRequest = { showBulkSuffixDialog = false },
+                title = { Text("افزودن پسوند گروهی") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("این متن به انتهای نام ${selectedGameUris.size} بازی انتخاب‌شده اضافه می‌شود. نام فایل اصلی تغییر نمی‌کند.")
+                        OutlinedTextField(
+                            value = bulkNameSuffix,
+                            onValueChange = { bulkNameSuffix = it },
+                            label = { Text("پسوند دلخواه") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = bulkNameSuffix.isNotBlank(),
+                        onClick = {
+                            onBulkAddNameSuffix(selectedGameUris.toList(), bulkNameSuffix)
+                            selectedGameUris = emptySet()
+                            selectionMode = false
+                            showBulkSuffixDialog = false
+                        }
+                    ) { Text("اعمال") }
+                },
+                dismissButton = { TextButton(onClick = { showBulkSuffixDialog = false }) { Text("انصراف") } },
+                containerColor = Panel
+            )
+        }
+        if (confirmBulkRestoreNames) {
+            AlertDialog(
+                onDismissRequest = { confirmBulkRestoreNames = false },
+                title = { Text("بازگرداندن نام اصلی؟") },
+                text = { Text("نام سفارشی ${selectedGameUris.size} بازی انتخاب‌شده پاک می‌شود و نام اصلی ثبت‌شده در کتابخانه نمایش داده خواهد شد. فایل‌های بازی تغییر نمی‌کنند.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        onBulkRestoreNames(selectedGameUris.toList())
+                        selectedGameUris = emptySet()
+                        selectionMode = false
+                        confirmBulkRestoreNames = false
+                    }) { Text("بازگرداندن نام‌ها") }
+                },
+                dismissButton = { TextButton(onClick = { confirmBulkRestoreNames = false }) { Text("انصراف") } },
                 containerColor = Panel
             )
         }
