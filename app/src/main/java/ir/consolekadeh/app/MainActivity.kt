@@ -167,7 +167,8 @@ class MainActivity : ComponentActivity() {
                 { uris, favorite -> setFavoritesBulk(uris, favorite) },
                 { uris -> removeGamesBulk(uris) },
                 { uris -> shareSelectedGames(uris) },
-                { uris -> exportSelectedGamesCsv(uris) }
+                { uris -> exportSelectedGamesCsv(uris) },
+                { uris -> exportSelectedGamesBackup(uris) }
             )
         }
         lifecycleScope.launch(Dispatchers.IO) {
@@ -452,6 +453,35 @@ class MainActivity : ComponentActivity() {
             .put("games", games)
         pendingBackupJson = backup.toString(2)
         backupExporter.launch("console-kadeh-backup.json")
+    }
+
+    private fun exportSelectedGamesBackup(uris: List<String>) {
+        val selected = scanned.filter { it.uri in uris }
+        if (selected.isEmpty()) {
+            Toast.makeText(this, "بازی‌ای برای پشتیبان‌گیری انتخاب نشده است.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val games = org.json.JSONArray()
+        selected.forEach { game ->
+            games.put(org.json.JSONObject().apply {
+                put("uri", game.uri)
+                put("name", game.name)
+                put("system", game.system.name)
+                put("extension", game.extension)
+                put("discUris", org.json.JSONArray(game.discUris))
+                put("coverUri", game.coverUri ?: org.json.JSONObject.NULL)
+                put("favorite", game.favorite)
+                put("manualSystem", game.manualSystem)
+                put("customName", game.customName ?: org.json.JSONObject.NULL)
+                put("notes", game.notes)
+            })
+        }
+        val backup = org.json.JSONObject()
+            .put("format", "console-kadeh-backup")
+            .put("version", 1)
+            .put("games", games)
+        pendingBackupJson = backup.toString(2)
+        backupExporter.launch("console-kadeh-selected-backup.json")
     }
 
     private suspend fun restoreBackup(content: String): Int {
@@ -763,7 +793,8 @@ private fun ConsoleKadehScreen(
     onBulkFavorite: (List<String>, Boolean) -> Unit,
     onBulkRemove: (List<String>) -> Unit,
     onBulkShare: (List<String>) -> Unit,
-    onBulkExportCsv: (List<String>) -> Unit
+    onBulkExportCsv: (List<String>) -> Unit,
+    onBulkExportBackup: (List<String>) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var confirmCleanupCovers by remember { mutableStateOf(false) }
@@ -977,6 +1008,11 @@ private fun ConsoleKadehScreen(
                         Icon(Icons.Default.FileDownload, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
                         Text("خروجی CSV از بازی‌های انتخاب‌شده")
+                    }
+                    OutlinedButton(onClick = { onBulkExportBackup(selectedGameUris.toList()) }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.FileDownload, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("پشتیبان JSON از بازی‌های انتخاب‌شده")
                     }
                     OutlinedButton(onClick = { confirmBulkRemove = true }, modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
