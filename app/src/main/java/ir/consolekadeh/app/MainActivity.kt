@@ -173,7 +173,8 @@ class MainActivity : ComponentActivity() {
                 { uris, prefix -> addBulkNamePrefix(uris, prefix) },
                 { uris, suffix -> addBulkNameSuffix(uris, suffix) },
                 { uris -> restoreBulkOriginalNames(uris) },
-                { uris, oldText, newText -> replaceBulkNameText(uris, oldText, newText) }
+                { uris, oldText, newText -> replaceBulkNameText(uris, oldText, newText) },
+                { uris, notes -> setGameNotesBulk(uris, notes) }
             )
         }
         lifecycleScope.launch(Dispatchers.IO) {
@@ -581,6 +582,22 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun setGameNotesBulk(gameUris: List<String>, notes: String) {
+        if (gameUris.isEmpty()) return
+        val cleanNotes = notes.trim()
+        lifecycleScope.launch(Dispatchers.IO) {
+            val entities = database.gameDao().getAll().filter { it.uri in gameUris }
+            entities.forEach { entity -> database.gameDao().updateNotes(entity.uri, cleanNotes) }
+            withContext(Dispatchers.Main) {
+                entities.forEach { entity ->
+                    val index = scanned.indexOfFirst { it.uri == entity.uri }
+                    if (index >= 0) scanned[index] = scanned[index].copy(notes = cleanNotes)
+                }
+                Toast.makeText(this@MainActivity, "یادداشت ${entities.size} بازی به‌روزرسانی شد.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     private fun setGameNotes(gameUri: String, notes: String) {
         val cleanNotes = notes.trim()
         lifecycleScope.launch(Dispatchers.IO) {
@@ -902,7 +919,8 @@ private fun ConsoleKadehScreen(
     onBulkAddNamePrefix: (List<String>, String) -> Unit,
     onBulkAddNameSuffix: (List<String>, String) -> Unit,
     onBulkRestoreNames: (List<String>) -> Unit,
-    onBulkReplaceNameText: (List<String>, String, String) -> Unit
+    onBulkReplaceNameText: (List<String>, String, String) -> Unit,
+    onBulkSaveNotes: (List<String>, String) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var confirmCleanupCovers by remember { mutableStateOf(false) }
@@ -932,6 +950,8 @@ private fun ConsoleKadehScreen(
     var bulkFindText by remember { mutableStateOf("") }
     var bulkReplaceText by remember { mutableStateOf("") }
     var showBulkReplacePreview by remember { mutableStateOf(false) }
+    var showBulkNotesDialog by remember { mutableStateOf(false) }
+    var bulkNotesText by remember { mutableStateOf("") }
     val filtered = games.filter {
         (selected == null || it.system == selected) &&
         (!favoritesOnly || it.favorite) &&
@@ -1128,6 +1148,9 @@ private fun ConsoleKadehScreen(
                     }
                     OutlinedButton(onClick = { confirmBulkRestoreNames = true }, modifier = Modifier.fillMaxWidth()) {
                         Text("بازگرداندن نام اصلی بازی‌ها")
+                    }
+                    OutlinedButton(onClick = { bulkNotesText = ""; showBulkNotesDialog = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("ثبت یادداشت برای بازی‌های انتخاب‌شده")
                     }
                     OutlinedButton(onClick = { showBulkSystemPicker = true }, modifier = Modifier.fillMaxWidth()) {
                         Text("تغییر کنسول بازی‌های انتخاب‌شده")
@@ -1358,6 +1381,36 @@ private fun ConsoleKadehScreen(
                         showBulkReplaceDialog = true
                     }) { Text("بازگشت") }
                 },
+                containerColor = Panel
+            )
+        }
+        if (showBulkNotesDialog) {
+            AlertDialog(
+                onDismissRequest = { showBulkNotesDialog = false },
+                title = { Text("یادداشت گروهی بازی‌ها") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("این متن برای ${selectedGameUris.size} بازی انتخاب‌شده ذخیره می‌شود و یادداشت قبلی آن‌ها را جایگزین می‌کند.")
+                        OutlinedTextField(
+                            value = bulkNotesText,
+                            onValueChange = { bulkNotesText = it },
+                            label = { Text("یادداشت مشترک") },
+                            minLines = 3,
+                            maxLines = 6,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text("برای پاک‌کردن یادداشت‌های قبلی، کادر را خالی بگذار.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        onBulkSaveNotes(selectedGameUris.toList(), bulkNotesText)
+                        selectedGameUris = emptySet()
+                        selectionMode = false
+                        showBulkNotesDialog = false
+                    }) { Text("ذخیره برای همه") }
+                },
+                dismissButton = { TextButton(onClick = { showBulkNotesDialog = false }) { Text("انصراف") } },
                 containerColor = Panel
             )
         }
