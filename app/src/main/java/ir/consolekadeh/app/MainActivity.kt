@@ -172,7 +172,8 @@ class MainActivity : ComponentActivity() {
                 { uris, system -> setGameSystemsBulk(uris, system) },
                 { uris, prefix -> addBulkNamePrefix(uris, prefix) },
                 { uris, suffix -> addBulkNameSuffix(uris, suffix) },
-                { uris -> restoreBulkOriginalNames(uris) }
+                { uris -> restoreBulkOriginalNames(uris) },
+                { uris, oldText, newText -> replaceBulkNameText(uris, oldText, newText) }
             )
         }
         lifecycleScope.launch(Dispatchers.IO) {
@@ -663,6 +664,33 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun replaceBulkNameText(gameUris: List<String>, oldText: String, newText: String) {
+        val searchText = oldText.trim()
+        if (gameUris.isEmpty() || searchText.isBlank()) return
+        lifecycleScope.launch(Dispatchers.IO) {
+            val entities = database.gameDao().getAll().filter { it.uri in gameUris }
+            val updates = entities.mapNotNull { entity ->
+                val currentName = entity.customName ?: entity.name
+                if (!currentName.contains(searchText, ignoreCase = true)) null
+                else {
+                    val replaced = currentName.replace(searchText, newText.trim(), ignoreCase = true).trim()
+                    entity.uri to (replaced.takeIf { it.isNotBlank() && it != entity.name })
+                }
+            }
+            updates.forEach { (uri, name) -> database.gameDao().updateCustomName(uri, name) }
+            withContext(Dispatchers.Main) {
+                updates.forEach { (uri, name) ->
+                    val index = scanned.indexOfFirst { it.uri == uri }
+                    if (index >= 0) {
+                        val originalName = database.gameDao().getAll().firstOrNull { it.uri == uri }?.name ?: scanned[index].name
+                        scanned[index] = scanned[index].copy(name = name ?: originalName, customName = name)
+                    }
+                }
+                Toast.makeText(this@MainActivity, "نام ${updates.size} بازی به‌روزرسانی شد.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     private fun setGameSystemsBulk(gameUris: List<String>, system: ConsoleSystem) {
         if (gameUris.isEmpty()) return
         lifecycleScope.launch(Dispatchers.IO) {
@@ -873,7 +901,8 @@ private fun ConsoleKadehScreen(
     onBulkChangeSystem: (List<String>, ConsoleSystem) -> Unit,
     onBulkAddNamePrefix: (List<String>, String) -> Unit,
     onBulkAddNameSuffix: (List<String>, String) -> Unit,
-    onBulkRestoreNames: (List<String>) -> Unit
+    onBulkRestoreNames: (List<String>) -> Unit,
+    onBulkReplaceNameText: (List<String>, String, String) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var confirmCleanupCovers by remember { mutableStateOf(false) }
@@ -899,6 +928,9 @@ private fun ConsoleKadehScreen(
     var showBulkSuffixDialog by remember { mutableStateOf(false) }
     var bulkNameSuffix by remember { mutableStateOf("") }
     var confirmBulkRestoreNames by remember { mutableStateOf(false) }
+    var showBulkReplaceDialog by remember { mutableStateOf(false) }
+    var bulkFindText by remember { mutableStateOf("") }
+    var bulkReplaceText by remember { mutableStateOf("") }
     val filtered = games.filter {
         (selected == null || it.system == selected) &&
         (!favoritesOnly || it.favorite) &&
@@ -1090,6 +1122,9 @@ private fun ConsoleKadehScreen(
                     OutlinedButton(onClick = { bulkNameSuffix = ""; showBulkSuffixDialog = true }, modifier = Modifier.fillMaxWidth()) {
                         Text("افزودن پسوند به نام بازی‌ها")
                     }
+                    OutlinedButton(onClick = { bulkFindText = ""; bulkReplaceText = ""; showBulkReplaceDialog = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("جایگزینی بخشی از نام بازی‌ها")
+                    }
                     OutlinedButton(onClick = { confirmBulkRestoreNames = true }, modifier = Modifier.fillMaxWidth()) {
                         Text("بازگرداندن نام اصلی بازی‌ها")
                     }
@@ -1237,6 +1272,44 @@ private fun ConsoleKadehScreen(
                     ) { Text("اعمال") }
                 },
                 dismissButton = { TextButton(onClick = { showBulkSuffixDialog = false }) { Text("انصراف") } },
+                containerColor = Panel
+            )
+        }
+        if (showBulkReplaceDialog) {
+            AlertDialog(
+                onDismissRequest = { showBulkReplaceDialog = false },
+                title = { Text("جایگزینی گروهی متن نام‌ها") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("فقط نام نمایشی بازی‌های انتخاب‌شده تغییر می‌کند؛ فایل اصلی دست‌نخورده می‌ماند. جستجو بدون حساسیت به حروف بزرگ و کوچک است.")
+                        OutlinedTextField(
+                            value = bulkFindText,
+                            onValueChange = { bulkFindText = it },
+                            label = { Text("عبارت فعلی") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = bulkReplaceText,
+                            onValueChange = { bulkReplaceText = it },
+                            label = { Text("جایگزین با (خالی = حذف عبارت)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = bulkFindText.isNotBlank(),
+                        onClick = {
+                            onBulkReplaceNameText(selectedGameUris.toList(), bulkFindText, bulkReplaceText)
+                            selectedGameUris = emptySet()
+                            selectionMode = false
+                            showBulkReplaceDialog = false
+                        }
+                    ) { Text("جایگزینی") }
+                },
+                dismissButton = { TextButton(onClick = { showBulkReplaceDialog = false }) { Text("انصراف") } },
                 containerColor = Panel
             )
         }
