@@ -50,6 +50,9 @@ interface GameDao {
     @Query("UPDATE games SET system = :system, manualSystem = 1 WHERE uri = :gameUri")
     suspend fun updateSystem(gameUri: String, system: String)
 
+    @Query("UPDATE games SET system = :system, manualSystem = 1 WHERE uri IN (:gameUris)")
+    suspend fun updateSystems(gameUris: List<String>, system: String)
+
     @Query("UPDATE games SET customName = :customName WHERE uri = :gameUri")
     suspend fun updateCustomName(gameUri: String, customName: String?)
 
