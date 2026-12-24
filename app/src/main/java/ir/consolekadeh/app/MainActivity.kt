@@ -1212,6 +1212,9 @@ private fun ConsoleKadehScreen(
                                 Column(Modifier.weight(1f)) {
                                     Text(game.name, fontWeight = FontWeight.SemiBold)
                                     Text(game.system.title + " • " + game.extension + if (game.discUris.size > 1) " • ${game.discUris.size} دیسک" else "", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                    if (game.notes.isNotBlank()) {
+                                        Text("📝 " + game.notes.replace("\\n", " "), color = Color(0xFFB9A8FF), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                                    }
                                 }
                                 Text(if (game.favorite) "⭐" else "☆", modifier = Modifier.clickable { onToggleFavorite(game.uri, !game.favorite) }.padding(8.dp), style = MaterialTheme.typography.titleLarge)
                             }
