@@ -615,6 +615,26 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun setGameCollectionsBulk(gameUris: List<String>, collection: String) {
+        val targets = gameUris.distinct()
+        val cleanCollection = collection.trim().take(48)
+        if (targets.isEmpty()) return
+        lifecycleScope.launch(Dispatchers.IO) {
+            targets.forEach { uri -> database.gameDao().updateCollection(uri, cleanCollection) }
+            withContext(Dispatchers.Main) {
+                targets.forEach { uri ->
+                    val index = scanned.indexOfFirst { it.uri == uri }
+                    if (index >= 0) scanned[index] = scanned[index].copy(collection = cleanCollection)
+                }
+                Toast.makeText(
+                    this@MainActivity,
+                    if (cleanCollection.isBlank()) "مجموعه ${targets.size} بازی پاک شد." else "${targets.size} بازی به مجموعه «$cleanCollection» منتقل شد.",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
     private fun setGameCollection(gameUri: String, collection: String) {
         val cleanCollection = collection.trim().take(48)
         lifecycleScope.launch(Dispatchers.IO) {
