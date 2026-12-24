@@ -13,7 +13,8 @@ data class DetectedGame(
     val favorite: Boolean = false,
     val manualSystem: Boolean = false,
     val customName: String? = null,
-    val notes: String = ""
+    val notes: String = "",
+    val collection: String = ""
 )
 
 object GameFormatDetector {
