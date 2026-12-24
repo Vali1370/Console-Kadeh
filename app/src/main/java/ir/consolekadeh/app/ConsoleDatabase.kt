@@ -24,7 +24,8 @@ data class GameEntity(
     @ColumnInfo(defaultValue = "0") val favorite: Boolean = false,
     @ColumnInfo(defaultValue = "0") val manualSystem: Boolean = false,
     val customName: String? = null,
-    @ColumnInfo(defaultValue = "''") val notes: String = ""
+    @ColumnInfo(defaultValue = "''") val notes: String = "",
+    @ColumnInfo(defaultValue = "''") val collection: String = ""
 )
 
 @Dao
@@ -59,6 +60,9 @@ interface GameDao {
     @Query("UPDATE games SET notes = :notes WHERE uri = :gameUri")
     suspend fun updateNotes(gameUri: String, notes: String)
 
+    @Query("UPDATE games SET collection = :collection WHERE uri = :gameUri")
+    suspend fun updateCollection(gameUri: String, collection: String)
+
     @Transaction
     suspend fun replaceLibrary(games: List<GameEntity>) {
         deleteAll()
@@ -66,11 +70,17 @@ interface GameDao {
     }
 }
 
-@Database(entities = [GameEntity::class], version = 7, exportSchema = false)
+@Database(entities = [GameEntity::class], version = 8, exportSchema = false)
 abstract class ConsoleDatabase : RoomDatabase() {
     abstract fun gameDao(): GameDao
 
     companion object {
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE games ADD COLUMN collection TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         val MIGRATION_6_7 = object : Migration(6, 7) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE games ADD COLUMN notes TEXT NOT NULL DEFAULT ''")
