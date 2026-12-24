@@ -175,7 +175,8 @@ class MainActivity : ComponentActivity() {
                 { uris, suffix -> addBulkNameSuffix(uris, suffix) },
                 { uris -> restoreBulkOriginalNames(uris) },
                 { uris, oldText, newText -> replaceBulkNameText(uris, oldText, newText) },
-                { uris, notes -> setGameNotesBulk(uris, notes) }
+                { uris, notes -> setGameNotesBulk(uris, notes) },
+                { uris, collection -> setGameCollectionsBulk(uris, collection) }
             )
         }
         lifecycleScope.launch(Dispatchers.IO) {
@@ -937,7 +938,8 @@ private fun ConsoleKadehScreen(
     onBulkAddNameSuffix: (List<String>, String) -> Unit,
     onBulkRestoreNames: (List<String>) -> Unit,
     onBulkReplaceNameText: (List<String>, String, String) -> Unit,
-    onBulkSaveNotes: (List<String>, String) -> Unit
+    onBulkSaveNotes: (List<String>, String) -> Unit,
+    onBulkAssignCollection: (List<String>, String) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var confirmCleanupCovers by remember { mutableStateOf(false) }
@@ -975,6 +977,8 @@ private fun ConsoleKadehScreen(
     var showBulkReplacePreview by remember { mutableStateOf(false) }
     var showBulkNotesDialog by remember { mutableStateOf(false) }
     var bulkNotesText by remember { mutableStateOf("") }
+    var showBulkCollectionDialog by remember { mutableStateOf(false) }
+    var bulkCollectionName by remember { mutableStateOf("") }
     val filtered = games.filter {
         (selected == null || it.system == selected) &&
         (!favoritesOnly || it.favorite) &&
@@ -1249,6 +1253,9 @@ private fun ConsoleKadehScreen(
                     OutlinedButton(onClick = { bulkNotesText = ""; showBulkNotesDialog = true }, modifier = Modifier.fillMaxWidth()) {
                         Text("ثبت یادداشت برای بازی‌های انتخاب‌شده")
                     }
+                    OutlinedButton(onClick = { bulkCollectionName = ""; showBulkCollectionDialog = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("انتقال گروهی به مجموعه")
+                    }
                     OutlinedButton(onClick = { showBulkSystemPicker = true }, modifier = Modifier.fillMaxWidth()) {
                         Text("تغییر کنسول بازی‌های انتخاب‌شده")
                     }
@@ -1481,6 +1488,40 @@ private fun ConsoleKadehScreen(
                         showBulkReplaceDialog = true
                     }) { Text("بازگشت") }
                 },
+                containerColor = Panel
+            )
+        }
+        if (showBulkCollectionDialog) {
+            val existingCollections = games.map { it.collection }.filter { it.isNotBlank() }.distinct().sorted()
+            AlertDialog(
+                onDismissRequest = { showBulkCollectionDialog = false },
+                title = { Text("انتقال گروهی به مجموعه") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("این عملیات روی ${selectedGameUris.size} بازی انتخاب‌شده انجام می‌شود.")
+                        OutlinedTextField(
+                            value = bulkCollectionName,
+                            onValueChange = { bulkCollectionName = it },
+                            label = { Text("نام مجموعه") },
+                            placeholder = { Text("مثلاً در حال بازی") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        existingCollections.forEach { name ->
+                            TextButton(onClick = { bulkCollectionName = name }) { Text(name) }
+                        }
+                        Text("برای خارج‌کردن بازی‌ها از مجموعه، نام را خالی بگذار.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        onBulkAssignCollection(selectedGameUris.toList(), bulkCollectionName)
+                        selectedGameUris = emptySet()
+                        selectionMode = false
+                        showBulkCollectionDialog = false
+                    }) { Text("اعمال روی بازی‌ها") }
+                },
+                dismissButton = { TextButton(onClick = { showBulkCollectionDialog = false }) { Text("انصراف") } },
                 containerColor = Panel
             )
         }
