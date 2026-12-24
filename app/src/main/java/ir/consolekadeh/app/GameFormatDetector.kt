@@ -14,7 +14,8 @@ data class DetectedGame(
     val manualSystem: Boolean = false,
     val customName: String? = null,
     val notes: String = "",
-    val collection: String = ""
+    val collection: String = "",
+    val status: String = "NONE"
 )
 
 object GameFormatDetector {
