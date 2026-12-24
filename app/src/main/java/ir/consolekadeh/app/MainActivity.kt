@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity() {
     private var selectedFolder by mutableStateOf("هنوز پوشه‌ای انتخاب نشده")
     private val database by lazy {
         Room.databaseBuilder(applicationContext, ConsoleDatabase::class.java, "console-kadeh.db")
-            .addMigrations(ConsoleDatabase.MIGRATION_1_2, ConsoleDatabase.MIGRATION_2_3, ConsoleDatabase.MIGRATION_3_4, ConsoleDatabase.MIGRATION_4_5, ConsoleDatabase.MIGRATION_5_6, ConsoleDatabase.MIGRATION_6_7, ConsoleDatabase.MIGRATION_7_8)
+            .addMigrations(ConsoleDatabase.MIGRATION_1_2, ConsoleDatabase.MIGRATION_2_3, ConsoleDatabase.MIGRATION_3_4, ConsoleDatabase.MIGRATION_4_5, ConsoleDatabase.MIGRATION_5_6, ConsoleDatabase.MIGRATION_6_7, ConsoleDatabase.MIGRATION_7_8, ConsoleDatabase.MIGRATION_8_9)
             .build()
     }
     private val preferences by lazy {
@@ -184,7 +184,7 @@ class MainActivity : ComponentActivity() {
                 val system = runCatching { ConsoleSystem.valueOf(entity.system) }.getOrNull()
                 system?.let {
                     val discs = entity.discUris.split("\n").filter { value -> value.isNotBlank() }.ifEmpty { listOf(entity.uri) }
-                    DetectedGame(entity.customName ?: entity.name, it, entity.extension, entity.uri, discs, entity.coverUri, entity.favorite, entity.manualSystem, entity.customName, entity.notes, entity.collection)
+                    DetectedGame(entity.customName ?: entity.name, it, entity.extension, entity.uri, discs, entity.coverUri, entity.favorite, entity.manualSystem, entity.customName, entity.notes, entity.collection, entity.status)
                 }
             }
             withContext(Dispatchers.Main) { scanned.clear(); scanned.addAll(cached) }
@@ -453,7 +453,7 @@ class MainActivity : ComponentActivity() {
                 put("manualSystem", game.manualSystem)
                 put("customName", game.customName ?: org.json.JSONObject.NULL)
                 put("notes", game.notes)
-                put("collection", game.collection)
+                put("collection", game.collection, "status", game.status)
             })
         }
         val backup = org.json.JSONObject()
@@ -523,7 +523,8 @@ class MainActivity : ComponentActivity() {
                 manualSystem = item.optBoolean("manualSystem", false),
                 customName = custom,
                 notes = item.optString("notes"),
-                collection = item.optString("collection")
+                collection = item.optString("collection"),
+                status = item.optString("status", "NONE").takeIf { it in setOf("NONE", "PLAYING", "COMPLETED", "ON_HOLD", "BACKLOG") } ?: "NONE"
             )
         }
         require(imported.isNotEmpty()) { "No valid game entries" }
@@ -533,7 +534,7 @@ class MainActivity : ComponentActivity() {
             val system = runCatching { ConsoleSystem.valueOf(entity.system) }.getOrNull() ?: return@mapNotNull null
             val discs = entity.discUris.split("\\n").filter { it.isNotBlank() }.ifEmpty { listOf(entity.uri) }
             DetectedGame(entity.customName ?: entity.name, system, entity.extension, entity.uri, discs,
-                entity.coverUri, entity.favorite, entity.manualSystem, entity.customName, entity.notes, entity.collection)
+                entity.coverUri, entity.favorite, entity.manualSystem, entity.customName, entity.notes, entity.collection, entity.status)
         }
         withContext(Dispatchers.Main) {
             scanned.clear()
@@ -903,10 +904,10 @@ class MainActivity : ComponentActivity() {
                 val previousGames = database.gameDao().getAll().associateBy { it.uri }
                 val withCovers = unique.map { game ->
                     val previous = previousGames[game.uri]
-                    game.copy(name = previous?.customName ?: game.name, system = if (previous?.manualSystem == true) ConsoleSystem.valueOf(previous.system) else game.system, coverUri = previous?.coverUri, favorite = previous?.favorite ?: false, manualSystem = previous?.manualSystem ?: false, customName = previous?.customName, notes = previous?.notes ?: "", collection = previous?.collection ?: "")
+                    game.copy(name = previous?.customName ?: game.name, system = if (previous?.manualSystem == true) ConsoleSystem.valueOf(previous.system) else game.system, coverUri = previous?.coverUri, favorite = previous?.favorite ?: false, manualSystem = previous?.manualSystem ?: false, customName = previous?.customName, notes = previous?.notes ?: "", collection = previous?.collection ?: "", status = previous?.status ?: "NONE")
                 }
                 database.gameDao().replaceLibrary(withCovers.map { game ->
-                    GameEntity(game.uri, previousGames[game.uri]?.name ?: game.name, game.system.name, game.extension, game.discUris.joinToString("\n"), game.coverUri, game.favorite, game.manualSystem, game.customName, game.notes, game.collection)
+                    GameEntity(game.uri, previousGames[game.uri]?.name ?: game.name, game.system.name, game.extension, game.discUris.joinToString("\n"), game.coverUri, game.favorite, game.manualSystem, game.customName, game.notes, game.collection, game.status)
                 })
                 withContext(Dispatchers.Main) {
                     scanned.clear()
