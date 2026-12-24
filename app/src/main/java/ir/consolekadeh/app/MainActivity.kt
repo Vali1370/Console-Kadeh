@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity() {
     private var selectedFolder by mutableStateOf("هنوز پوشه‌ای انتخاب نشده")
     private val database by lazy {
         Room.databaseBuilder(applicationContext, ConsoleDatabase::class.java, "console-kadeh.db")
-            .addMigrations(ConsoleDatabase.MIGRATION_1_2, ConsoleDatabase.MIGRATION_2_3, ConsoleDatabase.MIGRATION_3_4, ConsoleDatabase.MIGRATION_4_5, ConsoleDatabase.MIGRATION_5_6, ConsoleDatabase.MIGRATION_6_7)
+            .addMigrations(ConsoleDatabase.MIGRATION_1_2, ConsoleDatabase.MIGRATION_2_3, ConsoleDatabase.MIGRATION_3_4, ConsoleDatabase.MIGRATION_4_5, ConsoleDatabase.MIGRATION_5_6, ConsoleDatabase.MIGRATION_6_7, ConsoleDatabase.MIGRATION_7_8)
             .build()
     }
     private val preferences by lazy {
@@ -157,6 +157,7 @@ class MainActivity : ComponentActivity() {
                 { uri, system -> setGameSystem(uri, system) },
                 { uri, name -> setGameName(uri, name) },
                 { uri, notes -> setGameNotes(uri, notes) },
+                { uri, collection -> setGameCollection(uri, collection) },
                 { uri -> removeFromLibrary(uri) },
                 { shareLibraryCatalog() },
                 { exportLibraryCsv() },
@@ -182,7 +183,7 @@ class MainActivity : ComponentActivity() {
                 val system = runCatching { ConsoleSystem.valueOf(entity.system) }.getOrNull()
                 system?.let {
                     val discs = entity.discUris.split("\n").filter { value -> value.isNotBlank() }.ifEmpty { listOf(entity.uri) }
-                    DetectedGame(entity.customName ?: entity.name, it, entity.extension, entity.uri, discs, entity.coverUri, entity.favorite, entity.manualSystem, entity.customName, entity.notes)
+                    DetectedGame(entity.customName ?: entity.name, it, entity.extension, entity.uri, discs, entity.coverUri, entity.favorite, entity.manualSystem, entity.customName, entity.notes, entity.collection)
                 }
             }
             withContext(Dispatchers.Main) { scanned.clear(); scanned.addAll(cached) }
@@ -451,6 +452,7 @@ class MainActivity : ComponentActivity() {
                 put("manualSystem", game.manualSystem)
                 put("customName", game.customName ?: org.json.JSONObject.NULL)
                 put("notes", game.notes)
+                put("collection", game.collection)
             })
         }
         val backup = org.json.JSONObject()
@@ -518,7 +520,8 @@ class MainActivity : ComponentActivity() {
                 favorite = item.optBoolean("favorite", false),
                 manualSystem = item.optBoolean("manualSystem", false),
                 customName = custom,
-                notes = item.optString("notes")
+                notes = item.optString("notes"),
+                collection = item.optString("collection")
             )
         }
         require(imported.isNotEmpty()) { "No valid game entries" }
@@ -866,10 +869,10 @@ class MainActivity : ComponentActivity() {
                 val previousGames = database.gameDao().getAll().associateBy { it.uri }
                 val withCovers = unique.map { game ->
                     val previous = previousGames[game.uri]
-                    game.copy(name = previous?.customName ?: game.name, system = if (previous?.manualSystem == true) ConsoleSystem.valueOf(previous.system) else game.system, coverUri = previous?.coverUri, favorite = previous?.favorite ?: false, manualSystem = previous?.manualSystem ?: false, customName = previous?.customName, notes = previous?.notes ?: "")
+                    game.copy(name = previous?.customName ?: game.name, system = if (previous?.manualSystem == true) ConsoleSystem.valueOf(previous.system) else game.system, coverUri = previous?.coverUri, favorite = previous?.favorite ?: false, manualSystem = previous?.manualSystem ?: false, customName = previous?.customName, notes = previous?.notes ?: "", collection = previous?.collection ?: "")
                 }
                 database.gameDao().replaceLibrary(withCovers.map { game ->
-                    GameEntity(game.uri, previousGames[game.uri]?.name ?: game.name, game.system.name, game.extension, game.discUris.joinToString("\n"), game.coverUri, game.favorite, game.manualSystem, game.customName, game.notes)
+                    GameEntity(game.uri, previousGames[game.uri]?.name ?: game.name, game.system.name, game.extension, game.discUris.joinToString("\n"), game.coverUri, game.favorite, game.manualSystem, game.customName, game.notes, game.collection)
                 })
                 withContext(Dispatchers.Main) {
                     scanned.clear()
@@ -903,6 +906,7 @@ private fun ConsoleKadehScreen(
     onChangeSystem: (String, ConsoleSystem) -> Unit,
     onRenameGame: (String, String) -> Unit,
     onSaveNotes: (String, String) -> Unit,
+    onSaveCollection: (String, String) -> Unit,
     onRemoveGame: (String) -> Unit,
     onShareCatalog: () -> Unit,
     onExportCatalog: () -> Unit,
@@ -931,6 +935,9 @@ private fun ConsoleKadehScreen(
     var editedGameName by remember { mutableStateOf("") }
     var notesGame by remember { mutableStateOf<DetectedGame?>(null) }
     var editedNotes by remember { mutableStateOf("") }
+    var collectionGame by remember { mutableStateOf<DetectedGame?>(null) }
+    var editedCollection by remember { mutableStateOf("") }
+    var selectedCollection by remember { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf<ConsoleSystem?>(null) }
     var favoritesOnly by remember { mutableStateOf(false) }
     var multiDiscOnly by remember { mutableStateOf(false) }
@@ -961,6 +968,7 @@ private fun ConsoleKadehScreen(
         (!multiDiscOnly || it.discUris.size > 1) &&
         (!missingCoverOnly || it.coverUri.isNullOrBlank()) &&
         (notesFilter == 0 || (notesFilter == 1 && it.notes.isNotBlank()) || (notesFilter == 2 && it.notes.isBlank())) &&
+        (selectedCollection == null || it.collection == selectedCollection) &&
         (query.isBlank() || it.name.contains(query.trim(), true) ||
             it.extension.contains(query.trim(), true) || it.system.title.contains(query.trim(), true) ||
             it.notes.contains(query.trim(), true))
@@ -1138,6 +1146,15 @@ private fun ConsoleKadehScreen(
                         }
                         TextButton(onClick = { sortDescending = !sortDescending }) {
                             Text(if (sortDescending) "↓ نزولی" else "↑ صعودی")
+                        }
+                    }
+                }
+                val collections = games.map { it.collection }.filter { it.isNotBlank() }.distinct().sorted()
+                if (collections.isNotEmpty()) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        item { FilterChip(selected = selectedCollection == null, onClick = { selectedCollection = null }, label = { Text("همه مجموعه‌ها") }) }
+                        items(collections) { name ->
+                            FilterChip(selected = selectedCollection == name, onClick = { selectedCollection = if (selectedCollection == name) null else name }, label = { Text(name + " (" + games.count { it.collection == name } + ")") }) 
                         }
                     }
                 }
@@ -1582,6 +1599,12 @@ private fun ConsoleKadehScreen(
                         }
                         Text(if (game.discUris.size > 1) "این بازی ${game.discUris.size} دیسک دارد." else "فایل بازی آماده ارسال به برنامه سازگار است.")
                         OutlinedButton(
+                            onClick = { editedCollection = game.collection; collectionGame = game },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (game.collection.isBlank()) "افزودن به مجموعه" else "مجموعه: ${game.collection}")
+                        }
+                        OutlinedButton(
                             onClick = { editedNotes = game.notes; notesGame = game },
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -1665,6 +1688,37 @@ private fun ConsoleKadehScreen(
                 dismissButton = {
                     TextButton(onClick = { confirmCleanupCovers = false }) { Text("انصراف") }
                 },
+                containerColor = Panel
+            )
+        }
+        collectionGame?.let { game ->
+            AlertDialog(
+                onDismissRequest = { collectionGame = null },
+                title = { Text("مجموعه اختصاصی بازی") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = editedCollection,
+                            onValueChange = { editedCollection = it },
+                            label = { Text("نام مجموعه") },
+                            placeholder = { Text("مثلاً در حال بازی، تمام‌شده…") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text("نام دلخواه وارد کن؛ مجموعه‌های قبلی نیز با پیشنهادهای پایین قابل استفاده‌اند.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                        games.map { it.collection }.filter { it.isNotBlank() }.distinct().take(8).forEach { name ->
+                            TextButton(onClick = { editedCollection = name }) { Text(name) }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        onSaveCollection(game.uri, editedCollection)
+                        selectedGame = game.copy(collection = editedCollection.trim())
+                        collectionGame = null
+                    }) { Text("ذخیره") }
+                },
+                dismissButton = { TextButton(onClick = { collectionGame = null }) { Text("انصراف") } },
                 containerColor = Panel
             )
         }
