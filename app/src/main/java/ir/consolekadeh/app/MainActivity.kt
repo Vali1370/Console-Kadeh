@@ -482,6 +482,7 @@ class MainActivity : ComponentActivity() {
                 put("manualSystem", game.manualSystem)
                 put("customName", game.customName ?: org.json.JSONObject.NULL)
                 put("notes", game.notes)
+                put("collection", game.collection)
             })
         }
         val backup = org.json.JSONObject()
@@ -531,7 +532,7 @@ class MainActivity : ComponentActivity() {
             val system = runCatching { ConsoleSystem.valueOf(entity.system) }.getOrNull() ?: return@mapNotNull null
             val discs = entity.discUris.split("\\n").filter { it.isNotBlank() }.ifEmpty { listOf(entity.uri) }
             DetectedGame(entity.customName ?: entity.name, system, entity.extension, entity.uri, discs,
-                entity.coverUri, entity.favorite, entity.manualSystem, entity.customName, entity.notes)
+                entity.coverUri, entity.favorite, entity.manualSystem, entity.customName, entity.notes, entity.collection)
         }
         withContext(Dispatchers.Main) {
             scanned.clear()
@@ -609,6 +610,18 @@ class MainActivity : ComponentActivity() {
                 val index = scanned.indexOfFirst { it.uri == gameUri }
                 if (index >= 0) scanned[index] = scanned[index].copy(notes = cleanNotes)
                 Toast.makeText(this@MainActivity, "یادداشت بازی ذخیره شد.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun setGameCollection(gameUri: String, collection: String) {
+        val cleanCollection = collection.trim().take(48)
+        lifecycleScope.launch(Dispatchers.IO) {
+            database.gameDao().updateCollection(gameUri, cleanCollection)
+            withContext(Dispatchers.Main) {
+                val index = scanned.indexOfFirst { it.uri == gameUri }
+                if (index >= 0) scanned[index] = scanned[index].copy(collection = cleanCollection)
+                Toast.makeText(this@MainActivity, if (cleanCollection.isBlank()) "بازی از مجموعه جدا شد." else "بازی به مجموعه «$cleanCollection» اضافه شد.", Toast.LENGTH_SHORT).show()
             }
         }
     }
