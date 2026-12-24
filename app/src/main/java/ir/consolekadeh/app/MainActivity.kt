@@ -176,7 +176,9 @@ class MainActivity : ComponentActivity() {
                 { uris -> restoreBulkOriginalNames(uris) },
                 { uris, oldText, newText -> replaceBulkNameText(uris, oldText, newText) },
                 { uris, notes -> setGameNotesBulk(uris, notes) },
-                { uris, collection -> setGameCollectionsBulk(uris, collection) }
+                { uris, collection -> setGameCollectionsBulk(uris, collection) },
+                { uri, status -> setGameStatus(uri, status) },
+                { uris, status -> setGameStatusesBulk(uris, status) }
             )
         }
         lifecycleScope.launch(Dispatchers.IO) {
@@ -453,7 +455,8 @@ class MainActivity : ComponentActivity() {
                 put("manualSystem", game.manualSystem)
                 put("customName", game.customName ?: org.json.JSONObject.NULL)
                 put("notes", game.notes)
-                put("collection", game.collection, "status", game.status)
+                put("collection", game.collection)
+                put("status", game.status)
             })
         }
         val backup = org.json.JSONObject()
@@ -484,6 +487,7 @@ class MainActivity : ComponentActivity() {
                 put("customName", game.customName ?: org.json.JSONObject.NULL)
                 put("notes", game.notes)
                 put("collection", game.collection)
+                put("status", game.status)
             })
         }
         val backup = org.json.JSONObject()
@@ -612,6 +616,34 @@ class MainActivity : ComponentActivity() {
                 val index = scanned.indexOfFirst { it.uri == gameUri }
                 if (index >= 0) scanned[index] = scanned[index].copy(notes = cleanNotes)
                 Toast.makeText(this@MainActivity, "یادداشت بازی ذخیره شد.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun setGameStatus(gameUri: String, status: String) {
+        val safeStatus = status.takeIf { it in setOf("NONE", "PLAYING", "COMPLETED", "ON_HOLD", "BACKLOG") } ?: "NONE"
+        lifecycleScope.launch(Dispatchers.IO) {
+            database.gameDao().updateGameStatus(gameUri, safeStatus)
+            withContext(Dispatchers.Main) {
+                val index = scanned.indexOfFirst { it.uri == gameUri }
+                if (index >= 0) scanned[index] = scanned[index].copy(status = safeStatus)
+                Toast.makeText(this@MainActivity, "وضعیت بازی ذخیره شد.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun setGameStatusesBulk(gameUris: List<String>, status: String) {
+        val targets = gameUris.distinct()
+        val safeStatus = status.takeIf { it in setOf("NONE", "PLAYING", "COMPLETED", "ON_HOLD", "BACKLOG") } ?: "NONE"
+        if (targets.isEmpty()) return
+        lifecycleScope.launch(Dispatchers.IO) {
+            targets.forEach { database.gameDao().updateGameStatus(it, safeStatus) }
+            withContext(Dispatchers.Main) {
+                targets.forEach { uri ->
+                    val index = scanned.indexOfFirst { it.uri == uri }
+                    if (index >= 0) scanned[index] = scanned[index].copy(status = safeStatus)
+                }
+                Toast.makeText(this@MainActivity, "وضعیت ${targets.size} بازی به‌روزرسانی شد.", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -960,7 +992,9 @@ private fun ConsoleKadehScreen(
     onBulkRestoreNames: (List<String>) -> Unit,
     onBulkReplaceNameText: (List<String>, String, String) -> Unit,
     onBulkSaveNotes: (List<String>, String) -> Unit,
-    onBulkAssignCollection: (List<String>, String) -> Unit
+    onBulkAssignCollection: (List<String>, String) -> Unit,
+    onSaveGameStatus: (String, String) -> Unit,
+    onBulkSaveGameStatus: (List<String>, String) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var confirmCleanupCovers by remember { mutableStateOf(false) }
@@ -973,6 +1007,11 @@ private fun ConsoleKadehScreen(
     var editedNotes by remember { mutableStateOf("") }
     var collectionGame by remember { mutableStateOf<DetectedGame?>(null) }
     var editedCollection by remember { mutableStateOf("") }
+    var statusGame by remember { mutableStateOf<DetectedGame?>(null) }
+    var editedStatus by remember { mutableStateOf("NONE") }
+    var selectedStatus by remember { mutableStateOf<String?>(null) }
+    var showBulkStatusDialog by remember { mutableStateOf(false) }
+    var bulkStatus by remember { mutableStateOf("PLAYING") }
     var selectedCollection by remember { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf<ConsoleSystem?>(null) }
     var favoritesOnly by remember { mutableStateOf(false) }
@@ -1007,6 +1046,7 @@ private fun ConsoleKadehScreen(
         (!missingCoverOnly || it.coverUri.isNullOrBlank()) &&
         (notesFilter == 0 || (notesFilter == 1 && it.notes.isNotBlank()) || (notesFilter == 2 && it.notes.isBlank())) &&
         (selectedCollection == null || it.collection == selectedCollection) &&
+        (selectedStatus == null || it.status == selectedStatus) &&
         (query.isBlank() || it.name.contains(query.trim(), true) ||
             it.extension.contains(query.trim(), true) || it.system.title.contains(query.trim(), true) ||
             it.notes.contains(query.trim(), true))
@@ -1196,6 +1236,13 @@ private fun ConsoleKadehScreen(
                         }
                     }
                 }
+                val statuses = listOf("PLAYING" to "در حال بازی", "COMPLETED" to "تمام‌شده", "ON_HOLD" to "ناتمام / متوقف‌شده", "BACKLOG" to "برای بعد")
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    item { FilterChip(selected = selectedStatus == null, onClick = { selectedStatus = null }, label = { Text("همه وضعیت‌ها") }) }
+                    items(statuses) { (key, label) ->
+                        FilterChip(selected = selectedStatus == key, onClick = { selectedStatus = if (selectedStatus == key) null else key }, label = { Text("$label (${games.count { it.status == key }})") })
+                    }
+                }
                 OutlinedButton(
                     onClick = { selectedGame = visible.random() },
                     enabled = visible.isNotEmpty(),
@@ -1277,6 +1324,9 @@ private fun ConsoleKadehScreen(
                     OutlinedButton(onClick = { bulkCollectionName = ""; showBulkCollectionDialog = true }, modifier = Modifier.fillMaxWidth()) {
                         Text("انتقال گروهی به مجموعه")
                     }
+                    OutlinedButton(onClick = { showBulkStatusDialog = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("تغییر وضعیت بازی‌های انتخاب‌شده")
+                    }
                     OutlinedButton(onClick = { showBulkSystemPicker = true }, modifier = Modifier.fillMaxWidth()) {
                         Text("تغییر کنسول بازی‌های انتخاب‌شده")
                     }
@@ -1319,6 +1369,7 @@ private fun ConsoleKadehScreen(
                                 Column(Modifier.weight(1f)) {
                                     Text(game.name, fontWeight = FontWeight.SemiBold)
                                     Text(game.system.title + " • " + game.extension + if (game.discUris.size > 1) " • ${game.discUris.size} دیسک" else "", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                    if (game.status != "NONE") Text("وضعیت: " + (statuses.firstOrNull { it.first == game.status }?.second ?: "نامشخص"), color = Accent, style = MaterialTheme.typography.bodySmall)
                                     if (game.notes.isNotBlank()) {
                                         Text("📝 " + game.notes.replace("\\n", " "), color = Color(0xFFB9A8FF), style = MaterialTheme.typography.bodySmall, maxLines = 1)
                                     }
@@ -1674,6 +1725,12 @@ private fun ConsoleKadehScreen(
                         }
                         Text(if (game.discUris.size > 1) "این بازی ${game.discUris.size} دیسک دارد." else "فایل بازی آماده ارسال به برنامه سازگار است.")
                         OutlinedButton(
+                            onClick = { editedStatus = game.status; statusGame = game },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("وضعیت بازی: " + (statuses.firstOrNull { it.first == game.status }?.second ?: "بدون وضعیت"))
+                        }
+                        OutlinedButton(
                             onClick = { editedCollection = game.collection; collectionGame = game },
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -1763,6 +1820,56 @@ private fun ConsoleKadehScreen(
                 dismissButton = {
                     TextButton(onClick = { confirmCleanupCovers = false }) { Text("انصراف") }
                 },
+                containerColor = Panel
+            )
+        }
+        if (showBulkStatusDialog) {
+            AlertDialog(
+                onDismissRequest = { showBulkStatusDialog = false },
+                title = { Text("وضعیت بازی‌های انتخاب‌شده") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("وضعیت برای ${selectedGameUris.size} بازی اعمال می‌شود.")
+                        listOf("NONE" to "بدون وضعیت", "PLAYING" to "در حال بازی", "COMPLETED" to "تمام‌شده", "ON_HOLD" to "ناتمام / متوقف‌شده", "BACKLOG" to "برای بعد").forEach { (key, label) ->
+                            OutlinedButton(onClick = { bulkStatus = key }, modifier = Modifier.fillMaxWidth()) {
+                                Text((if (bulkStatus == key) "✓ " else "") + label)
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        onBulkSaveGameStatus(selectedGameUris.toList(), bulkStatus)
+                        selectedGameUris = emptySet()
+                        selectionMode = false
+                        showBulkStatusDialog = false
+                    }) { Text("اعمال وضعیت") }
+                },
+                dismissButton = { TextButton(onClick = { showBulkStatusDialog = false }) { Text("انصراف") } },
+                containerColor = Panel
+            )
+        }
+        statusGame?.let { game ->
+            AlertDialog(
+                onDismissRequest = { statusGame = null },
+                title = { Text("وضعیت بازی") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("NONE" to "بدون وضعیت", "PLAYING" to "در حال بازی", "COMPLETED" to "تمام‌شده", "ON_HOLD" to "ناتمام / متوقف‌شده", "BACKLOG" to "برای بعد").forEach { (key, label) ->
+                            OutlinedButton(onClick = { editedStatus = key }, modifier = Modifier.fillMaxWidth()) {
+                                Text((if (editedStatus == key) "✓ " else "") + label)
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        onSaveGameStatus(game.uri, editedStatus)
+                        selectedGame = game.copy(status = editedStatus)
+                        statusGame = null
+                    }) { Text("ذخیره") }
+                },
+                dismissButton = { TextButton(onClick = { statusGame = null }) { Text("انصراف") } },
                 containerColor = Panel
             )
         }
