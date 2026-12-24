@@ -1141,6 +1141,13 @@ private fun ConsoleKadehScreen(
                         }
                     }
                 }
+                OutlinedButton(
+                    onClick = { selectedGame = visible.random() },
+                    enabled = visible.isNotEmpty(),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("🎲 انتخاب یک بازی تصادفی")
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
