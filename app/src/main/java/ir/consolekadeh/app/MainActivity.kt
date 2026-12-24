@@ -938,6 +938,8 @@ private fun ConsoleKadehScreen(
     var notesFilter by remember { mutableStateOf(0) } // 0=all, 1=has notes, 2=no notes
     var favoritesFirst by remember { mutableStateOf(false) }
     var sortDescending by remember { mutableStateOf(false) }
+    var sortMode by remember { mutableStateOf(0) } // 0=name, 1=console, 2=format
+    var sortMenuExpanded by remember { mutableStateOf(false) }
     var selectionMode by remember { mutableStateOf(false) }
     var selectedGameUris by remember { mutableStateOf<Set<String>>(emptySet()) }
     var confirmBulkRemove by remember { mutableStateOf(false) }
@@ -967,8 +969,14 @@ private fun ConsoleKadehScreen(
         val favoriteOrder = if (favoritesFirst) second.favorite.compareTo(first.favorite) else 0
         if (favoriteOrder != 0) favoriteOrder
         else {
-            val nameOrder = first.name.compareTo(second.name, ignoreCase = true)
-            if (sortDescending) -nameOrder else nameOrder
+            val primaryOrder = when (sortMode) {
+                1 -> first.system.title.compareTo(second.system.title, ignoreCase = true)
+                2 -> first.extension.compareTo(second.extension, ignoreCase = true)
+                else -> first.name.compareTo(second.name, ignoreCase = true)
+            }
+            val stableOrder = if (primaryOrder != 0 || sortMode == 0) primaryOrder
+                else first.name.compareTo(second.name, ignoreCase = true)
+            if (sortDescending) -stableOrder else stableOrder
         }
     }
     MaterialTheme(colorScheme = darkColorScheme(
@@ -1095,8 +1103,36 @@ private fun ConsoleKadehScreen(
                         onClick = { favoritesOnly = !favoritesOnly },
                         label = { Text("⭐ علاقه‌مندی‌ها (${games.count { it.favorite }})") }
                     )
-                    TextButton(onClick = { sortDescending = !sortDescending }) {
-                        Text(if (sortDescending) "مرتب‌سازی: ی تا الف ↓" else "مرتب‌سازی: الف تا ی ↑")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box {
+                            TextButton(onClick = { sortMenuExpanded = true }) {
+                                Text("مرتب‌سازی: " + when (sortMode) {
+                                    1 -> "کنسول"
+                                    2 -> "فرمت"
+                                    else -> "نام"
+                                })
+                            }
+                            DropdownMenu(
+                                expanded = sortMenuExpanded,
+                                onDismissRequest = { sortMenuExpanded = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("بر اساس نام") },
+                                    onClick = { sortMode = 0; sortMenuExpanded = false }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("بر اساس کنسول") },
+                                    onClick = { sortMode = 1; sortMenuExpanded = false }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("بر اساس فرمت") },
+                                    onClick = { sortMode = 2; sortMenuExpanded = false }
+                                )
+                            }
+                        }
+                        TextButton(onClick = { sortDescending = !sortDescending }) {
+                            Text(if (sortDescending) "↓ نزولی" else "↑ صعودی")
+                        }
                     }
                 }
                 Row(
