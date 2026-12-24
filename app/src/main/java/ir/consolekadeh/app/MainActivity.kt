@@ -960,7 +960,8 @@ private fun ConsoleKadehScreen(
         (!missingCoverOnly || it.coverUri.isNullOrBlank()) &&
         (notesFilter == 0 || (notesFilter == 1 && it.notes.isNotBlank()) || (notesFilter == 2 && it.notes.isBlank())) &&
         (query.isBlank() || it.name.contains(query.trim(), true) ||
-            it.extension.contains(query.trim(), true) || it.system.title.contains(query.trim(), true))
+            it.extension.contains(query.trim(), true) || it.system.title.contains(query.trim(), true) ||
+            it.notes.contains(query.trim(), true))
     }
     val visible = filtered.sortedWith { first, second ->
         val favoriteOrder = if (favoritesFirst) second.favorite.compareTo(first.favorite) else 0
@@ -1045,7 +1046,7 @@ private fun ConsoleKadehScreen(
                 Spacer(Modifier.height(14.dp))
                 OutlinedTextField(
                     value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("جستجوی نام بازی") },
+                    placeholder = { Text("جستجوی نام، فرمت، کنسول یا یادداشت") },
                     leadingIcon = { Icon(Icons.Default.Search, null) },
                     trailingIcon = {
                         if (query.isNotEmpty()) {
