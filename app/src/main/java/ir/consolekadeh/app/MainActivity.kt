@@ -1074,7 +1074,7 @@ private fun ConsoleKadehScreen(
     var notesFilter by remember { mutableStateOf(0) } // 0=all, 1=has notes, 2=no notes
     var favoritesFirst by remember { mutableStateOf(false) }
     var sortDescending by remember { mutableStateOf(false) }
-    var sortMode by remember { mutableStateOf(0) } // 0=name, 1=console, 2=format, 3=disc count
+    var sortMode by remember { mutableStateOf(0) } // 0=name, 1=console, 2=format, 3=disc count, 4=rating, 5=play time, 6=last played
     var sortMenuExpanded by remember { mutableStateOf(false) }
     var selectionMode by remember { mutableStateOf(false) }
     var selectedGameUris by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -1113,6 +1113,9 @@ private fun ConsoleKadehScreen(
                 1 -> first.system.title.compareTo(second.system.title, ignoreCase = true)
                 2 -> first.extension.compareTo(second.extension, ignoreCase = true)
                 3 -> first.discUris.size.compareTo(second.discUris.size)
+                4 -> first.rating.compareTo(second.rating)
+                5 -> first.playTimeMinutes.compareTo(second.playTimeMinutes)
+                6 -> (first.lastPlayedAt ?: 0L).compareTo(second.lastPlayedAt ?: 0L)
                 else -> first.name.compareTo(second.name, ignoreCase = true)
             }
             val stableOrder = if (primaryOrder != 0 || sortMode == 0) primaryOrder
@@ -1251,6 +1254,9 @@ private fun ConsoleKadehScreen(
                                     1 -> "کنسول"
                                     2 -> "فرمت"
                                     3 -> "تعداد دیسک"
+                                    4 -> "امتیاز"
+                                    5 -> "زمان بازی"
+                                    6 -> "آخرین اجرا"
                                     else -> "نام"
                                 })
                             }
@@ -1274,6 +1280,9 @@ private fun ConsoleKadehScreen(
                                     text = { Text("بر اساس تعداد دیسک") },
                                     onClick = { sortMode = 3; sortMenuExpanded = false }
                                 )
+                                DropdownMenuItem(text = { Text("بر اساس امتیاز") }, onClick = { sortMode = 4; sortMenuExpanded = false })
+                                DropdownMenuItem(text = { Text("بر اساس زمان بازی") }, onClick = { sortMode = 5; sortMenuExpanded = false })
+                                DropdownMenuItem(text = { Text("بر اساس آخرین اجرا") }, onClick = { sortMode = 6; sortMenuExpanded = false })
                             }
                         }
                         TextButton(onClick = { sortDescending = !sortDescending }) {
