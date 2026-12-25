@@ -390,6 +390,11 @@ class MainActivity : ComponentActivity() {
                 val key = monthKeyFormat.format(month.time)
                 monthLabelFormat.format(month.time) to launchHistory.count { monthKeyFormat.format(java.util.Date(it.launchedAt)) == key }
             }
+            val gameNames = gamesSnapshot.associate { it.uri to it.name }
+            val mostLaunched = launchHistory.groupingBy { it.gameUri }.eachCount()
+                .entries.sortedByDescending { it.value }.take(5)
+            val recentLaunches = launchHistory.sortedByDescending { it.launchedAt }.take(10)
+            val launchDateFormat = java.text.SimpleDateFormat("yyyy/MM/dd HH:mm", java.util.Locale.getDefault())
             val lines = buildList {
                 add("━━ نمای کلی کتابخانه ━━")
                 add("تعداد بازی‌ها: ${gamesSnapshot.size}")
@@ -428,7 +433,23 @@ class MainActivity : ComponentActivity() {
                 add("")
                 add("━━ تاریخچه ماهانه تلاش برای اجرا ━━")
                 add("این آمار از این نسخه به بعد ثبت می‌شود و به معنی اجرای قطعی شبیه‌ساز نیست.")
+                add("مجموع تلاش‌های ثبت‌شده: ${launchHistory.size}")
                 monthlyLaunches.forEach { (month, count) -> add("$month: $count بار") }
+                if (mostLaunched.isNotEmpty()) {
+                    add("")
+                    add("━━ بیشترین دفعات تلاش برای اجرا ━━")
+                    mostLaunched.forEachIndexed { index, entry ->
+                        add("${index + 1}. ${gameNames[entry.key] ?: "بازی حذف‌شده"}: ${entry.value} بار")
+                    }
+                }
+                if (recentLaunches.isNotEmpty()) {
+                    add("")
+                    add("━━ ۱۰ تلاش اخیر ━━")
+                    recentLaunches.forEach { entry ->
+                        val title = gameNames[entry.gameUri] ?: "بازی حذف‌شده"
+                        add("$title — ${launchDateFormat.format(java.util.Date(entry.launchedAt))}")
+                    }
+                }
             }
             withContext(Dispatchers.Main) {
                 libraryStats = lines.joinToString("\n")
