@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity() {
     private var selectedFolder by mutableStateOf("هنوز پوشه‌ای انتخاب نشده")
     private val database by lazy {
         Room.databaseBuilder(applicationContext, ConsoleDatabase::class.java, "console-kadeh.db")
-            .addMigrations(ConsoleDatabase.MIGRATION_1_2, ConsoleDatabase.MIGRATION_2_3, ConsoleDatabase.MIGRATION_3_4, ConsoleDatabase.MIGRATION_4_5, ConsoleDatabase.MIGRATION_5_6, ConsoleDatabase.MIGRATION_6_7, ConsoleDatabase.MIGRATION_7_8, ConsoleDatabase.MIGRATION_8_9, ConsoleDatabase.MIGRATION_9_10)
+            .addMigrations(ConsoleDatabase.MIGRATION_1_2, ConsoleDatabase.MIGRATION_2_3, ConsoleDatabase.MIGRATION_3_4, ConsoleDatabase.MIGRATION_4_5, ConsoleDatabase.MIGRATION_5_6, ConsoleDatabase.MIGRATION_6_7, ConsoleDatabase.MIGRATION_7_8, ConsoleDatabase.MIGRATION_8_9, ConsoleDatabase.MIGRATION_9_10, ConsoleDatabase.MIGRATION_10_11)
             .build()
     }
     private val preferences by lazy {
@@ -373,6 +373,23 @@ class MainActivity : ComponentActivity() {
             val lastPlayed = gamesSnapshot.filter { (it.lastPlayedAt ?: 0L) > 0L }.maxByOrNull { it.lastPlayedAt ?: 0L }
             val topPlayed = gamesSnapshot.filter { it.playTimeMinutes > 0L }
                 .sortedByDescending { it.playTimeMinutes }.take(5)
+            val libraryUris = gamesSnapshot.map { it.uri }.toSet()
+            val launchHistory = database.gameDao().getLaunchHistory().filter { it.gameUri in libraryUris }
+            val monthKeyFormat = java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.US)
+            val monthLabelFormat = java.text.SimpleDateFormat("yyyy/MM", java.util.Locale.getDefault())
+            val monthCalendar = java.util.Calendar.getInstance()
+            monthCalendar.set(java.util.Calendar.DAY_OF_MONTH, 1)
+            monthCalendar.set(java.util.Calendar.HOUR_OF_DAY, 0)
+            monthCalendar.set(java.util.Calendar.MINUTE, 0)
+            monthCalendar.set(java.util.Calendar.SECOND, 0)
+            monthCalendar.set(java.util.Calendar.MILLISECOND, 0)
+            val monthlyLaunches = (5 downTo 0).map { offset ->
+                val month = (monthCalendar.clone() as java.util.Calendar).apply {
+                    add(java.util.Calendar.MONTH, -offset)
+                }
+                val key = monthKeyFormat.format(month.time)
+                monthLabelFormat.format(month.time) to launchHistory.count { monthKeyFormat.format(java.util.Date(it.launchedAt)) == key }
+            }
             val lines = buildList {
                 add("━━ نمای کلی کتابخانه ━━")
                 add("تعداد بازی‌ها: ${gamesSnapshot.size}")
@@ -408,6 +425,10 @@ class MainActivity : ComponentActivity() {
                         add("${index + 1}. ${game.name}: ${game.playTimeMinutes / 60} ساعت و ${game.playTimeMinutes % 60} دقیقه")
                     }
                 }
+                add("")
+                add("━━ تاریخچه ماهانه تلاش برای اجرا ━━")
+                add("این آمار از این نسخه به بعد ثبت می‌شود و به معنی اجرای قطعی شبیه‌ساز نیست.")
+                monthlyLaunches.forEach { (month, count) -> add("$month: $count بار") }
             }
             withContext(Dispatchers.Main) {
                 libraryStats = lines.joinToString("\n")
@@ -706,6 +727,7 @@ class MainActivity : ComponentActivity() {
         val timestamp = System.currentTimeMillis()
         lifecycleScope.launch(Dispatchers.IO) {
             database.gameDao().updateLastPlayed(gameUri, timestamp)
+            database.gameDao().insertLaunch(GameLaunchEntity(gameUri = gameUri, launchedAt = timestamp))
             withContext(Dispatchers.Main) {
                 val index = scanned.indexOfFirst { it.uri == gameUri }
                 if (index >= 0) scanned[index] = scanned[index].copy(lastPlayedAt = timestamp)
