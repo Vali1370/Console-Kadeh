@@ -1901,7 +1901,57 @@ private fun ConsoleKadehScreen(
                             Text("در حال محاسبه حجم فایل‌ها…")
                         }
                     } else {
-                        Text(libraryStats.orEmpty())
+                        val statusRows = listOf(
+                            "تمام‌شده" to games.count { it.status == "COMPLETED" },
+                            "در حال بازی" to games.count { it.status == "PLAYING" },
+                            "متوقف‌شده" to games.count { it.status == "ON_HOLD" },
+                            "برای بعد" to games.count { it.status == "BACKLOG" },
+                            "بدون وضعیت" to games.count { it.status == "NONE" || it.status.isBlank() }
+                        )
+                        val consoleRows = ConsoleSystem.values().map { system ->
+                            system.title to games.filter { it.system == system }.sumOf { it.playTimeMinutes.coerceAtLeast(0L) }
+                        }.filter { it.second > 0L || games.any { game -> game.system.title == it.first } }
+                        val ratingRows = (5 downTo 1).map { rating ->
+                            "$rating ستاره" to games.count { it.rating == rating }
+                        }
+                        val maxStatus = statusRows.maxOfOrNull { it.second }?.coerceAtLeast(1) ?: 1
+                        val maxConsoleTime = consoleRows.maxOfOrNull { it.second }?.coerceAtLeast(1L) ?: 1L
+                        val maxRating = ratingRows.maxOfOrNull { it.second }?.coerceAtLeast(1) ?: 1
+                        LazyColumn(
+                            modifier = Modifier.heightIn(max = 560.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            item {
+                                Text("پیشرفت کتابخانه", fontWeight = FontWeight.Bold, color = Color.White)
+                                val total = games.size.coerceAtLeast(1)
+                                val completedCount = statusRows.first { it.first == "تمام‌شده" }.second
+                                StatsBarRow("تکمیل کل", completedCount, total, "$completedCount از ${games.size} بازی")
+                                statusRows.forEach { (label, count) ->
+                                    StatsBarRow(label, count, maxStatus, "$count بازی")
+                                }
+                            }
+                            item {
+                                Text("زمان بازی بر اساس کنسول", fontWeight = FontWeight.Bold, color = Color.White)
+                                if (consoleRows.isEmpty() || consoleRows.all { it.second == 0L }) {
+                                    Text("هنوز زمان بازی برای کنسول‌ها ثبت نشده است.", color = Color.LightGray)
+                                } else {
+                                    consoleRows.forEach { (label, minutes) ->
+                                        val hours = minutes / 60
+                                        StatsBarRow(label, minutes.toFloat(), maxConsoleTime.toFloat(), "$hours ساعت و ${minutes % 60} دقیقه")
+                                    }
+                                }
+                            }
+                            item {
+                                Text("توزیع امتیازها", fontWeight = FontWeight.Bold, color = Color.White)
+                                ratingRows.forEach { (label, count) ->
+                                    StatsBarRow(label, count, maxRating, "$count بازی")
+                                }
+                            }
+                            item {
+                                Text("گزارش متنی کامل", fontWeight = FontWeight.Bold, color = Color.White)
+                                Text(libraryStats.orEmpty(), color = Color.White)
+                            }
+                        }
                     }
                 },
                 confirmButton = { TextButton(onClick = onDismissLibraryStats) { Text("بستن") } },
@@ -2184,5 +2234,33 @@ private fun ConsoleKadehScreen(
                 containerColor = Panel
             )
         }
+    }
+}
+
+
+@Composable
+private fun StatsBarRow(
+    label: String,
+    value: Number,
+    maxValue: Number,
+    detail: String
+) {
+    val current = value.toFloat().coerceAtLeast(0f)
+    val maximum = maxValue.toFloat().coerceAtLeast(1f)
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(label, color = Color.White, style = MaterialTheme.typography.bodyMedium)
+            Text(detail, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+        }
+        LinearProgressIndicator(
+            progress = { (current / maximum).coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth().height(7.dp),
+            color = Accent,
+            trackColor = Panel
+        )
     }
 }
