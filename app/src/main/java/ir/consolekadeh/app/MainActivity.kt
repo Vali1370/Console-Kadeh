@@ -89,14 +89,29 @@ class MainActivity : ComponentActivity() {
                             .setIncludePad(true)
                             .build()
                         val lineHeight = (layout.getLineBottom(0) - layout.getLineTop(0)).coerceAtLeast(1)
-                        val linesPerPage = ((842 - 70) / lineHeight).coerceAtLeast(1)
+                        val contentTop = 48
+                        val contentBottom = 48
+                        val linesPerPage = ((842 - contentTop - contentBottom) / lineHeight).coerceAtLeast(1)
                         val pageCount = ((layout.lineCount + linesPerPage - 1) / linesPerPage).coerceAtLeast(1)
+                        val chromePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                            color = android.graphics.Color.DKGRAY
+                            textSize = 9f
+                            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+                        }
+                        val rulePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                            color = android.graphics.Color.LTGRAY
+                            strokeWidth = 0.7f
+                        }
                         for (pageIndex in 0 until pageCount) {
                             val page = document.startPage(PdfDocument.PageInfo.Builder(595, 842, pageIndex + 1).create())
+                            page.canvas.drawText("Console Kadeh  •  Statistics", 30f, 27f, chromePaint)
+                            page.canvas.drawLine(30f, 36f, 565f, 36f, rulePaint)
                             page.canvas.save()
-                            page.canvas.translate(30f, 35f - pageIndex * linesPerPage * lineHeight)
+                            page.canvas.translate(30f, contentTop.toFloat() - pageIndex * linesPerPage * lineHeight)
                             layout.draw(page.canvas)
                             page.canvas.restore()
+                            page.canvas.drawLine(30f, 810f, 565f, 810f, rulePaint)
+                            page.canvas.drawText("Page ${pageIndex + 1} of ${pageCount}", 30f, 827f, chromePaint)
                             document.finishPage(page)
                         }
                         contentResolver.openOutputStream(uri)?.use { output -> document.writeTo(output) }
