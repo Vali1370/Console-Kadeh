@@ -569,9 +569,9 @@ class MainActivity : ComponentActivity() {
                     else -> "بدون وضعیت"
                 }
                 val lastPlayed = game.lastPlayedAt?.let { dateFormat.format(java.util.Date(it)) } ?: "ثبت نشده"
-                "\${index + 1}. \${game.name}\n   \${game.system.title} | \${game.extension} | \${game.discUris.size} دیسک\n   وضعیت: $status | امتیاز: \${game.rating}/5 | زمان: \${game.playTimeMinutes} دقیقه\n   آخرین تلاش برای اجرا: $lastPlayed\n   مجموعه: \${game.collection.ifBlank { "بدون مجموعه" }} | علاقه‌مندی: \${if (game.favorite) "بله" else "خیر"}\n   یادداشت: \${game.notes.ifBlank { "—" }}"
+                "${index + 1}. ${game.name}\n   ${game.system.title} | ${game.extension} | ${game.discUris.size} دیسک\n   وضعیت: $status | امتیاز: ${game.rating}/5 | زمان: ${game.playTimeMinutes} دقیقه\n   آخرین تلاش برای اجرا: $lastPlayed\n   مجموعه: ${game.collection.ifBlank { "بدون مجموعه" }} | علاقه‌مندی: ${if (game.favorite) "بله" else "خیر"}\n   یادداشت: ${game.notes.ifBlank { "—" }}"
             }
-        pendingPdfReport = "گزارش آماری کنسول کده\nتاریخ تهیه: \${dateFormat.format(java.util.Date())}\n\n$summary\n\n━━ فهرست کامل بازی‌ها ━━\n\n\${gameLines.joinToString("\n\n")}"
+        pendingPdfReport = "گزارش آماری کنسول کده\nتاریخ تهیه: ${dateFormat.format(java.util.Date())}\n\n$summary\n\n━━ فهرست کامل بازی‌ها ━━\n\n${gameLines.joinToString("\n\n")}"
         statsPdfExporter.launch("console-kadeh-statistics.pdf")
     }
 
