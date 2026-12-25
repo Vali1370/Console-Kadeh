@@ -344,8 +344,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun csvEscape(value: String): String {
-        // RFC 4180-style escaping: quote fields containing commas, quotes or line breaks.
-        return "\"" + value.replace("\"", "\"\"") + "\""
+        // Prevent spreadsheet formula injection while preserving RFC 4180 quoting.
+        val firstMeaningful = value.trimStart().firstOrNull()
+        val safeValue = if (firstMeaningful in listOf('=', '+', '-', '@')) "'$value" else value
+        return "\"" + safeValue.replace("\"", "\"\"") + "\""
     }
 
     private fun exportLibraryCsv() {
