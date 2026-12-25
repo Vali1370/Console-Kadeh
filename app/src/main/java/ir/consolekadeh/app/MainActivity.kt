@@ -1,6 +1,12 @@
 package ir.consolekadeh.app
 
 import android.content.ClipData
+import android.graphics.Paint
+import android.graphics.pdf.PdfDocument
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextDirectionHeuristics
+import android.text.TextPaint
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -62,6 +68,48 @@ class MainActivity : ComponentActivity() {
     private var coverSearching by mutableStateOf(false)
     private var coverSearchError by mutableStateOf<String?>(null)
     private var pendingCsvExport: String? = null
+    private var pendingPdfReport: String? = null
+    private val statsPdfExporter = registerForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
+        val report = pendingPdfReport
+        pendingPdfReport = null
+        if (uri != null && report != null) {
+            lifecycleScope.launch(Dispatchers.IO) {
+                val result = runCatching {
+                    val document = PdfDocument()
+                    try {
+                        val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = android.graphics.Color.BLACK
+                            textSize = 11f
+                            typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
+                        }
+                        val layout = StaticLayout.Builder.obtain(report, 0, report.length, paint, 535)
+                            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                            .setTextDirection(TextDirectionHeuristics.RTL)
+                            .setLineSpacing(2f, 1f)
+                            .setIncludePad(true)
+                            .build()
+                        val linesPerPage = ((842 - 70) / layout.lineHeight).coerceAtLeast(1)
+                        val pageCount = ((layout.lineCount + linesPerPage - 1) / linesPerPage).coerceAtLeast(1)
+                        for (pageIndex in 0 until pageCount) {
+                            val page = document.startPage(PdfDocument.PageInfo.Builder(595, 842, pageIndex + 1).create())
+                            page.canvas.save()
+                            page.canvas.translate(30f, 35f - pageIndex * linesPerPage * layout.lineHeight)
+                            layout.draw(page.canvas)
+                            page.canvas.restore()
+                            document.finishPage(page)
+                        }
+                        contentResolver.openOutputStream(uri)?.use { output -> document.writeTo(output) }
+                            ?: error("Cannot open PDF destination")
+                    } finally {
+                        document.close()
+                    }
+                }
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(this@MainActivity, if (result.isSuccess) "گزارش PDF ذخیره شد." else "ساخت یا ذخیره PDF ناموفق بود.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
     private var pendingBackupJson: String? = null
     private val backupExporter = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
         val json = pendingBackupJson
@@ -166,6 +214,7 @@ class MainActivity : ComponentActivity() {
                 { cleanupUnusedCoverCache() },
                 { loadLibraryStats() },
                 { exportLibraryStatsCsv() },
+                { exportLibraryStatsPdf() },
                 { uris, favorite -> setFavoritesBulk(uris, favorite) },
                 { uris -> removeGamesBulk(uris) },
                 { uris -> shareSelectedGames(uris) },
@@ -500,6 +549,30 @@ class MainActivity : ComponentActivity() {
         }
         pendingCsvExport = rows.joinToString("\\r\\n")
         csvExporter.launch("console-kadeh-statistics.csv")
+    }
+
+    private fun exportLibraryStatsPdf() {
+        val snapshot = scanned.toList()
+        val summary = libraryStats
+        if (snapshot.isEmpty() || summary.isNullOrBlank()) {
+            Toast.makeText(this, "ابتدا گزارش آماری را بارگذاری کنید.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val dateFormat = java.text.SimpleDateFormat("yyyy/MM/dd HH:mm", java.util.Locale.getDefault())
+        val gameLines = snapshot.sortedWith(compareBy<DetectedGame> { it.system.title }.thenBy { it.name.lowercase() })
+            .mapIndexed { index, game ->
+                val status = when (game.status) {
+                    "PLAYING" -> "در حال بازی"
+                    "COMPLETED" -> "تمام‌شده"
+                    "ON_HOLD" -> "متوقف‌شده"
+                    "BACKLOG" -> "برای بعد"
+                    else -> "بدون وضعیت"
+                }
+                val lastPlayed = game.lastPlayedAt?.let { dateFormat.format(java.util.Date(it)) } ?: "ثبت نشده"
+                "\${index + 1}. \${game.name}\n   \${game.system.title} | \${game.extension} | \${game.discUris.size} دیسک\n   وضعیت: $status | امتیاز: \${game.rating}/5 | زمان: \${game.playTimeMinutes} دقیقه\n   آخرین تلاش برای اجرا: $lastPlayed\n   مجموعه: \${game.collection.ifBlank { "بدون مجموعه" }} | علاقه‌مندی: \${if (game.favorite) "بله" else "خیر"}\n   یادداشت: \${game.notes.ifBlank { "—" }}"
+            }
+        pendingPdfReport = "گزارش آماری کنسول کده\nتاریخ تهیه: \${dateFormat.format(java.util.Date())}\n\n$summary\n\n━━ فهرست کامل بازی‌ها ━━\n\n\${gameLines.joinToString("\n\n")}"
+        statsPdfExporter.launch("console-kadeh-statistics.pdf")
     }
 
     private fun formatLibraryBytes(bytes: Long): String = when {
@@ -1152,6 +1225,7 @@ private fun ConsoleKadehScreen(
     onCleanupCoverCache: () -> Unit,
     onLoadLibraryStats: () -> Unit,
     onExportStatsCsv: () -> Unit,
+    onExportStatsPdf: () -> Unit,
     onBulkFavorite: (List<String>, Boolean) -> Unit,
     onBulkRemove: (List<String>) -> Unit,
     onBulkShare: (List<String>) -> Unit,
@@ -2046,6 +2120,7 @@ private fun ConsoleKadehScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (!libraryStatsLoading && libraryStats != null) {
                             TextButton(onClick = onExportStatsCsv) { Text("خروجی CSV") }
+                            TextButton(onClick = onExportStatsPdf) { Text("خروجی PDF") }
                         }
                         TextButton(onClick = onDismissLibraryStats) { Text("بستن") }
                     }
