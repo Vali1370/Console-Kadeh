@@ -1010,6 +1010,7 @@ private fun ConsoleKadehScreen(
     var statusGame by remember { mutableStateOf<DetectedGame?>(null) }
     var editedStatus by remember { mutableStateOf("NONE") }
     var selectedStatus by remember { mutableStateOf<String?>(null) }
+    val statuses = listOf("PLAYING" to "در حال بازی", "COMPLETED" to "تمام‌شده", "ON_HOLD" to "ناتمام / متوقف‌شده", "BACKLOG" to "برای بعد")
     var showBulkStatusDialog by remember { mutableStateOf(false) }
     var bulkStatus by remember { mutableStateOf("PLAYING") }
     var selectedCollection by remember { mutableStateOf<String?>(null) }
@@ -1236,7 +1237,6 @@ private fun ConsoleKadehScreen(
                         }
                     }
                 }
-                val statuses = listOf("PLAYING" to "در حال بازی", "COMPLETED" to "تمام‌شده", "ON_HOLD" to "ناتمام / متوقف‌شده", "BACKLOG" to "برای بعد")
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     item { FilterChip(selected = selectedStatus == null, onClick = { selectedStatus = null }, label = { Text("همه وضعیت‌ها") }) }
                     items(statuses) { (key, label) ->
