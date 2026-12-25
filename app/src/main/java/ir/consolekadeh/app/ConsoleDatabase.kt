@@ -1,10 +1,10 @@
 package ir.consolekadeh.app
 
 import androidx.room.ColumnInfo
-import androidx.room.AutoGenerate
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
@@ -33,7 +33,7 @@ data class GameEntity(
     val lastPlayedAt: Long? = null
 )
 
-@Entity(tableName = "game_launches")
+@Entity(tableName = "game_launches", indices = [Index(value = ["gameUri"])])
 data class GameLaunchEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val gameUri: String,
