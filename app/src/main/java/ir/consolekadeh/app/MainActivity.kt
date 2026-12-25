@@ -548,7 +548,7 @@ class MainActivity : ComponentActivity() {
             )
             rows += fields.joinToString(",") { csvEscape(it) }
         }
-        pendingCsvExport = rows.joinToString("\\r\\n")
+        pendingCsvExport = rows.joinToString("\r\n")
         csvExporter.launch("console-kadeh-statistics.csv")
     }
 
