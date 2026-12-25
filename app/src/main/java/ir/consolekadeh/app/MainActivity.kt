@@ -363,18 +363,54 @@ class MainActivity : ComponentActivity() {
                     knownFiles++
                 }
             }
+            val totalMinutes = gamesSnapshot.sumOf { it.playTimeMinutes.coerceAtLeast(0L) }
+            val ratedGames = gamesSnapshot.filter { it.rating in 1..5 }
+            val averageRating = if (ratedGames.isNotEmpty()) ratedGames.map { it.rating }.average() else 0.0
+            val completed = gamesSnapshot.count { it.status == "COMPLETED" }
+            val playing = gamesSnapshot.count { it.status == "PLAYING" }
+            val onHold = gamesSnapshot.count { it.status == "ON_HOLD" }
+            val backlog = gamesSnapshot.count { it.status == "BACKLOG" }
+            val lastPlayed = gamesSnapshot.filter { (it.lastPlayedAt ?: 0L) > 0L }.maxByOrNull { it.lastPlayedAt ?: 0L }
+            val topPlayed = gamesSnapshot.filter { it.playTimeMinutes > 0L }
+                .sortedByDescending { it.playTimeMinutes }.take(5)
             val lines = buildList {
+                add("━━ نمای کلی کتابخانه ━━")
                 add("تعداد بازی‌ها: ${gamesSnapshot.size}")
                 add("تعداد فایل‌های دیسک: ${uniqueFiles.size}")
                 add("حجم فایل‌های قابل‌اندازه‌گیری: ${formatLibraryBytes(totalBytes)}")
                 add("فایل‌های دارای حجم مشخص: $knownFiles از ${uniqueFiles.size}")
+                add("")
+                add("━━ وضعیت پیشرفت ━━")
+                add("تمام‌شده: $completed")
+                add("در حال بازی: $playing")
+                add("ناتمام / متوقف‌شده: $onHold")
+                add("برای بعد: $backlog")
+                add("بدون وضعیت: ${gamesSnapshot.count { it.status == "NONE" || it.status.isBlank() }}")
+                val completionPercent = if (gamesSnapshot.isNotEmpty()) completed * 100.0 / gamesSnapshot.size else 0.0
+                add("درصد تکمیل کل کتابخانه: ${String.format(java.util.Locale.US, "%.1f", completionPercent)}٪")
+                add("")
+                add("━━ زمان و امتیاز ━━")
+                add("مجموع زمان ثبت‌شده: ${totalMinutes / 60} ساعت و ${totalMinutes % 60} دقیقه")
+                add("بازی‌های دارای امتیاز: ${ratedGames.size}")
+                add("میانگین امتیاز: ${if (ratedGames.isNotEmpty()) String.format(java.util.Locale.US, "%.1f از ۵", averageRating) else "ثبت نشده"}")
+                add("آخرین بازی اجراشده: ${lastPlayed?.let { it.name + " — " + android.text.format.DateFormat.format("yyyy/MM/dd HH:mm", java.util.Date(it.lastPlayedAt!!)) } ?: "ثبت نشده"}")
+                add("")
+                add("━━ تفکیک بر اساس کنسول ━━")
                 ConsoleSystem.values().filter { system -> gamesSnapshot.any { it.system == system } }.forEach { system ->
-                    val count = gamesSnapshot.count { it.system == system }
-                    add("${system.title}: $count بازی")
+                    val consoleGames = gamesSnapshot.filter { it.system == system }
+                    val consoleMinutes = consoleGames.sumOf { it.playTimeMinutes.coerceAtLeast(0L) }
+                    add("${system.title}: ${consoleGames.size} بازی، ${consoleMinutes / 60} ساعت و ${consoleMinutes % 60} دقیقه")
+                }
+                if (topPlayed.isNotEmpty()) {
+                    add("")
+                    add("━━ بیشترین زمان بازی ━━")
+                    topPlayed.forEachIndexed { index, game ->
+                        add("${index + 1}. ${game.name}: ${game.playTimeMinutes / 60} ساعت و ${game.playTimeMinutes % 60} دقیقه")
+                    }
                 }
             }
             withContext(Dispatchers.Main) {
-                libraryStats = lines.joinToString("\\n")
+                libraryStats = lines.joinToString("\n")
                 libraryStatsLoading = false
             }
         }
