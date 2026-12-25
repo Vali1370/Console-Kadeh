@@ -1,6 +1,7 @@
 package ir.consolekadeh.app
 
 import androidx.room.ColumnInfo
+import androidx.room.AutoGenerate
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -32,10 +33,23 @@ data class GameEntity(
     val lastPlayedAt: Long? = null
 )
 
+@Entity(tableName = "game_launches")
+data class GameLaunchEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val gameUri: String,
+    val launchedAt: Long
+)
+
 @Dao
 interface GameDao {
     @Query("SELECT * FROM games ORDER BY name COLLATE NOCASE")
     suspend fun getAll(): List<GameEntity>
+
+    @Insert
+    suspend fun insertLaunch(launch: GameLaunchEntity)
+
+    @Query("SELECT * FROM game_launches ORDER BY launchedAt DESC")
+    suspend fun getLaunchHistory(): List<GameLaunchEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun replaceAll(games: List<GameEntity>)
@@ -86,11 +100,18 @@ interface GameDao {
     }
 }
 
-@Database(entities = [GameEntity::class], version = 10, exportSchema = false)
+@Database(entities = [GameEntity::class, GameLaunchEntity::class], version = 11, exportSchema = false)
 abstract class ConsoleDatabase : RoomDatabase() {
     abstract fun gameDao(): GameDao
 
     companion object {
+        val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS game_launches (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, gameUri TEXT NOT NULL, launchedAt INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_game_launches_gameUri ON game_launches(gameUri)")
+            }
+        }
+
         val MIGRATION_9_10 = object : Migration(9, 10) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE games ADD COLUMN rating INTEGER NOT NULL DEFAULT 0")
