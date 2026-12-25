@@ -493,6 +493,9 @@ class MainActivity : ComponentActivity() {
                 put("notes", game.notes)
                 put("collection", game.collection)
                 put("status", game.status)
+                put("rating", game.rating)
+                put("playTimeMinutes", game.playTimeMinutes)
+                put("lastPlayedAt", game.lastPlayedAt ?: org.json.JSONObject.NULL)
             })
         }
         val backup = org.json.JSONObject()
