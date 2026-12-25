@@ -165,6 +165,7 @@ class MainActivity : ComponentActivity() {
                 { backupImporter.launch(arrayOf("application/json", "text/*", "*/*")) },
                 { cleanupUnusedCoverCache() },
                 { loadLibraryStats() },
+                { exportLibraryStatsCsv() },
                 { uris, favorite -> setFavoritesBulk(uris, favorite) },
                 { uris -> removeGamesBulk(uris) },
                 { uris -> shareSelectedGames(uris) },
@@ -456,6 +457,49 @@ class MainActivity : ComponentActivity() {
                 libraryStatsLoading = false
             }
         }
+    }
+
+    private fun exportLibraryStatsCsv() {
+        val snapshot = scanned.toList()
+        val report = libraryStats
+        if (snapshot.isEmpty() || report.isNullOrBlank()) {
+            Toast.makeText(this, "ابتدا گزارش آماری را بارگذاری کنید.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val rows = mutableListOf(
+            "Section,Metric,Value",
+            listOf("گزارش", "عنوان", "گزارش آماری کنسول کده").joinToString(",") { csvEscape(it) }
+        )
+        report.lines().forEach { line ->
+            if (line.isNotBlank()) {
+                val parts = line.split(":", limit = 2)
+                val metric = parts.firstOrNull().orEmpty().trim()
+                val value = parts.getOrNull(1)?.trim().orEmpty()
+                rows += listOf("خلاصه", metric, value).joinToString(",") { csvEscape(it) }
+            }
+        }
+        rows += ""
+        rows += listOf("بازی‌ها", "نام", "کنسول", "فرمت", "تعداد دیسک", "وضعیت", "امتیاز", "زمان بازی (دقیقه)", "آخرین تلاش/اجرا", "مجموعه", "علاقه‌مندی", "یادداشت").joinToString(",") { csvEscape(it) }
+        val dateFormat = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US)
+        snapshot.sortedWith(compareBy<DetectedGame> { it.system.title }.thenBy { it.name.lowercase() }).forEach { game ->
+            val statusLabel = when (game.status) {
+                "PLAYING" -> "در حال بازی"
+                "COMPLETED" -> "تمام‌شده"
+                "ON_HOLD" -> "متوقف‌شده"
+                "BACKLOG" -> "برای بعد"
+                else -> "بدون وضعیت"
+            }
+            val fields = listOf(
+                "بازی‌ها", game.name, game.system.title, game.extension,
+                game.discUris.size.toString(), statusLabel, game.rating.toString(),
+                game.playTimeMinutes.coerceAtLeast(0L).toString(),
+                game.lastPlayedAt?.let { dateFormat.format(java.util.Date(it)) }.orEmpty(),
+                game.collection, if (game.favorite) "بله" else "خیر", game.notes
+            )
+            rows += fields.joinToString(",") { csvEscape(it) }
+        }
+        pendingCsvExport = rows.joinToString("\\r\\n")
+        csvExporter.launch("console-kadeh-statistics.csv")
     }
 
     private fun formatLibraryBytes(bytes: Long): String = when {
@@ -1107,6 +1151,7 @@ private fun ConsoleKadehScreen(
     onImportBackup: () -> Unit,
     onCleanupCoverCache: () -> Unit,
     onLoadLibraryStats: () -> Unit,
+    onExportStatsCsv: () -> Unit,
     onBulkFavorite: (List<String>, Boolean) -> Unit,
     onBulkRemove: (List<String>) -> Unit,
     onBulkShare: (List<String>) -> Unit,
@@ -1997,7 +2042,14 @@ private fun ConsoleKadehScreen(
                         }
                     }
                 },
-                confirmButton = { TextButton(onClick = onDismissLibraryStats) { Text("بستن") } },
+                confirmButton = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (!libraryStatsLoading && libraryStats != null) {
+                            TextButton(onClick = onExportStatsCsv) { Text("خروجی CSV") }
+                        }
+                        TextButton(onClick = onDismissLibraryStats) { Text("بستن") }
+                    }
+                },
                 containerColor = Panel
             )
         }
