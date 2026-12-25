@@ -26,7 +26,10 @@ data class GameEntity(
     val customName: String? = null,
     @ColumnInfo(defaultValue = "''") val notes: String = "",
     @ColumnInfo(defaultValue = "''") val collection: String = "",
-    @ColumnInfo(defaultValue = "'NONE'") val status: String = "NONE"
+    @ColumnInfo(defaultValue = "'NONE'") val status: String = "NONE",
+    @ColumnInfo(defaultValue = "0") val rating: Int = 0,
+    @ColumnInfo(defaultValue = "0") val playTimeMinutes: Long = 0L,
+    val lastPlayedAt: Long? = null
 )
 
 @Dao
@@ -67,6 +70,15 @@ interface GameDao {
     @Query("UPDATE games SET status = :status WHERE uri = :gameUri")
     suspend fun updateGameStatus(gameUri: String, status: String)
 
+    @Query("UPDATE games SET rating = :rating WHERE uri = :gameUri")
+    suspend fun updateRating(gameUri: String, rating: Int)
+
+    @Query("UPDATE games SET playTimeMinutes = :minutes WHERE uri = :gameUri")
+    suspend fun updatePlayTime(gameUri: String, minutes: Long)
+
+    @Query("UPDATE games SET lastPlayedAt = :timestamp WHERE uri = :gameUri")
+    suspend fun updateLastPlayed(gameUri: String, timestamp: Long)
+
     @Transaction
     suspend fun replaceLibrary(games: List<GameEntity>) {
         deleteAll()
@@ -74,11 +86,19 @@ interface GameDao {
     }
 }
 
-@Database(entities = [GameEntity::class], version = 9, exportSchema = false)
+@Database(entities = [GameEntity::class], version = 10, exportSchema = false)
 abstract class ConsoleDatabase : RoomDatabase() {
     abstract fun gameDao(): GameDao
 
     companion object {
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE games ADD COLUMN rating INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE games ADD COLUMN playTimeMinutes INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE games ADD COLUMN lastPlayedAt INTEGER")
+            }
+        }
+
         val MIGRATION_8_9 = object : Migration(8, 9) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE games ADD COLUMN status TEXT NOT NULL DEFAULT 'NONE'")
