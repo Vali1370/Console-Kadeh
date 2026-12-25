@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity() {
     private var selectedFolder by mutableStateOf("هنوز پوشه‌ای انتخاب نشده")
     private val database by lazy {
         Room.databaseBuilder(applicationContext, ConsoleDatabase::class.java, "console-kadeh.db")
-            .addMigrations(ConsoleDatabase.MIGRATION_1_2, ConsoleDatabase.MIGRATION_2_3, ConsoleDatabase.MIGRATION_3_4, ConsoleDatabase.MIGRATION_4_5, ConsoleDatabase.MIGRATION_5_6, ConsoleDatabase.MIGRATION_6_7, ConsoleDatabase.MIGRATION_7_8, ConsoleDatabase.MIGRATION_8_9)
+            .addMigrations(ConsoleDatabase.MIGRATION_1_2, ConsoleDatabase.MIGRATION_2_3, ConsoleDatabase.MIGRATION_3_4, ConsoleDatabase.MIGRATION_4_5, ConsoleDatabase.MIGRATION_5_6, ConsoleDatabase.MIGRATION_6_7, ConsoleDatabase.MIGRATION_7_8, ConsoleDatabase.MIGRATION_8_9, ConsoleDatabase.MIGRATION_9_10)
             .build()
     }
     private val preferences by lazy {
@@ -178,7 +178,9 @@ class MainActivity : ComponentActivity() {
                 { uris, notes -> setGameNotesBulk(uris, notes) },
                 { uris, collection -> setGameCollectionsBulk(uris, collection) },
                 { uri, status -> setGameStatus(uri, status) },
-                { uris, status -> setGameStatusesBulk(uris, status) }
+                { uris, status -> setGameStatusesBulk(uris, status) },
+                { uri, rating -> setGameRating(uri, rating) },
+                { uri, minutes -> setGamePlayTime(uri, minutes) }
             )
         }
         lifecycleScope.launch(Dispatchers.IO) {
@@ -186,7 +188,7 @@ class MainActivity : ComponentActivity() {
                 val system = runCatching { ConsoleSystem.valueOf(entity.system) }.getOrNull()
                 system?.let {
                     val discs = entity.discUris.split("\n").filter { value -> value.isNotBlank() }.ifEmpty { listOf(entity.uri) }
-                    DetectedGame(entity.customName ?: entity.name, it, entity.extension, entity.uri, discs, entity.coverUri, entity.favorite, entity.manualSystem, entity.customName, entity.notes, entity.collection, entity.status)
+                    DetectedGame(entity.customName ?: entity.name, it, entity.extension, entity.uri, discs, entity.coverUri, entity.favorite, entity.manualSystem, entity.customName, entity.notes, entity.collection, entity.status, entity.rating, entity.playTimeMinutes, entity.lastPlayedAt)
                 }
             }
             withContext(Dispatchers.Main) { scanned.clear(); scanned.addAll(cached) }
@@ -457,6 +459,9 @@ class MainActivity : ComponentActivity() {
                 put("notes", game.notes)
                 put("collection", game.collection)
                 put("status", game.status)
+                put("rating", game.rating)
+                put("playTimeMinutes", game.playTimeMinutes)
+                put("lastPlayedAt", game.lastPlayedAt ?: org.json.JSONObject.NULL)
             })
         }
         val backup = org.json.JSONObject()
@@ -528,7 +533,10 @@ class MainActivity : ComponentActivity() {
                 customName = custom,
                 notes = item.optString("notes"),
                 collection = item.optString("collection"),
-                status = item.optString("status", "NONE").takeIf { it in setOf("NONE", "PLAYING", "COMPLETED", "ON_HOLD", "BACKLOG") } ?: "NONE"
+                status = item.optString("status", "NONE").takeIf { it in setOf("NONE", "PLAYING", "COMPLETED", "ON_HOLD", "BACKLOG") } ?: "NONE",
+                rating = item.optInt("rating", 0).coerceIn(0, 5),
+                playTimeMinutes = item.optLong("playTimeMinutes", 0L).coerceAtLeast(0L),
+                lastPlayedAt = item.optLong("lastPlayedAt", 0L).takeIf { it > 0L }
             )
         }
         require(imported.isNotEmpty()) { "No valid game entries" }
@@ -538,7 +546,7 @@ class MainActivity : ComponentActivity() {
             val system = runCatching { ConsoleSystem.valueOf(entity.system) }.getOrNull() ?: return@mapNotNull null
             val discs = entity.discUris.split("\\n").filter { it.isNotBlank() }.ifEmpty { listOf(entity.uri) }
             DetectedGame(entity.customName ?: entity.name, system, entity.extension, entity.uri, discs,
-                entity.coverUri, entity.favorite, entity.manualSystem, entity.customName, entity.notes, entity.collection, entity.status)
+                entity.coverUri, entity.favorite, entity.manualSystem, entity.customName, entity.notes, entity.collection, entity.status, entity.rating, entity.playTimeMinutes, entity.lastPlayedAt)
         }
         withContext(Dispatchers.Main) {
             scanned.clear()
@@ -628,6 +636,40 @@ class MainActivity : ComponentActivity() {
                 val index = scanned.indexOfFirst { it.uri == gameUri }
                 if (index >= 0) scanned[index] = scanned[index].copy(status = safeStatus)
                 Toast.makeText(this@MainActivity, "وضعیت بازی ذخیره شد.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun setGameRating(gameUri: String, rating: Int) {
+        val safeRating = rating.coerceIn(0, 5)
+        lifecycleScope.launch(Dispatchers.IO) {
+            database.gameDao().updateRating(gameUri, safeRating)
+            withContext(Dispatchers.Main) {
+                val index = scanned.indexOfFirst { it.uri == gameUri }
+                if (index >= 0) scanned[index] = scanned[index].copy(rating = safeRating)
+            }
+        }
+    }
+
+    private fun setGamePlayTime(gameUri: String, minutes: Long) {
+        val safeMinutes = minutes.coerceAtLeast(0L).coerceAtMost(10_000_000L)
+        lifecycleScope.launch(Dispatchers.IO) {
+            database.gameDao().updatePlayTime(gameUri, safeMinutes)
+            withContext(Dispatchers.Main) {
+                val index = scanned.indexOfFirst { it.uri == gameUri }
+                if (index >= 0) scanned[index] = scanned[index].copy(playTimeMinutes = safeMinutes)
+                Toast.makeText(this@MainActivity, "زمان بازی ذخیره شد.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun recordGameLaunch(gameUri: String) {
+        val timestamp = System.currentTimeMillis()
+        lifecycleScope.launch(Dispatchers.IO) {
+            database.gameDao().updateLastPlayed(gameUri, timestamp)
+            withContext(Dispatchers.Main) {
+                val index = scanned.indexOfFirst { it.uri == gameUri }
+                if (index >= 0) scanned[index] = scanned[index].copy(lastPlayedAt = timestamp)
             }
         }
     }
@@ -837,6 +879,7 @@ class MainActivity : ComponentActivity() {
         }
         try {
             startActivity(Intent.createChooser(intent, "انتخاب شبیه‌ساز"))
+            recordGameLaunch(uriString)
         } catch (_: android.content.ActivityNotFoundException) {
             // A few apps register only wildcard MIME handlers.
             val fallback = Intent(Intent.ACTION_VIEW).apply {
@@ -846,6 +889,7 @@ class MainActivity : ComponentActivity() {
             }
             try {
                 startActivity(Intent.createChooser(fallback, "انتخاب شبیه‌ساز"))
+                recordGameLaunch(uriString)
             } catch (_: android.content.ActivityNotFoundException) {
                 Toast.makeText(this, "برنامه سازگار برای باز کردن این فایل پیدا نشد.", Toast.LENGTH_LONG).show()
             }
@@ -936,10 +980,10 @@ class MainActivity : ComponentActivity() {
                 val previousGames = database.gameDao().getAll().associateBy { it.uri }
                 val withCovers = unique.map { game ->
                     val previous = previousGames[game.uri]
-                    game.copy(name = previous?.customName ?: game.name, system = if (previous?.manualSystem == true) ConsoleSystem.valueOf(previous.system) else game.system, coverUri = previous?.coverUri, favorite = previous?.favorite ?: false, manualSystem = previous?.manualSystem ?: false, customName = previous?.customName, notes = previous?.notes ?: "", collection = previous?.collection ?: "", status = previous?.status ?: "NONE")
+                    game.copy(name = previous?.customName ?: game.name, system = if (previous?.manualSystem == true) ConsoleSystem.valueOf(previous.system) else game.system, coverUri = previous?.coverUri, favorite = previous?.favorite ?: false, manualSystem = previous?.manualSystem ?: false, customName = previous?.customName, notes = previous?.notes ?: "", collection = previous?.collection ?: "", status = previous?.status ?: "NONE", rating = previous?.rating ?: 0, playTimeMinutes = previous?.playTimeMinutes ?: 0L, lastPlayedAt = previous?.lastPlayedAt)
                 }
                 database.gameDao().replaceLibrary(withCovers.map { game ->
-                    GameEntity(game.uri, previousGames[game.uri]?.name ?: game.name, game.system.name, game.extension, game.discUris.joinToString("\n"), game.coverUri, game.favorite, game.manualSystem, game.customName, game.notes, game.collection, game.status)
+                    GameEntity(game.uri, previousGames[game.uri]?.name ?: game.name, game.system.name, game.extension, game.discUris.joinToString("\n"), game.coverUri, game.favorite, game.manualSystem, game.customName, game.notes, game.collection, game.status, game.rating, game.playTimeMinutes, game.lastPlayedAt)
                 })
                 withContext(Dispatchers.Main) {
                     scanned.clear()
@@ -994,7 +1038,9 @@ private fun ConsoleKadehScreen(
     onBulkSaveNotes: (List<String>, String) -> Unit,
     onBulkAssignCollection: (List<String>, String) -> Unit,
     onSaveGameStatus: (String, String) -> Unit,
-    onBulkSaveGameStatus: (List<String>, String) -> Unit
+    onBulkSaveGameStatus: (List<String>, String) -> Unit,
+    onSaveGameRating: (String, Int) -> Unit,
+    onSaveGamePlayTime: (String, Long) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var confirmCleanupCovers by remember { mutableStateOf(false) }
@@ -1009,6 +1055,10 @@ private fun ConsoleKadehScreen(
     var editedCollection by remember { mutableStateOf("") }
     var statusGame by remember { mutableStateOf<DetectedGame?>(null) }
     var editedStatus by remember { mutableStateOf("NONE") }
+    var ratingGame by remember { mutableStateOf<DetectedGame?>(null) }
+    var editedRating by remember { mutableIntStateOf(0) }
+    var playTimeGame by remember { mutableStateOf<DetectedGame?>(null) }
+    var editedPlayTime by remember { mutableStateOf("") }
     var selectedStatus by remember { mutableStateOf<String?>(null) }
     val statuses = listOf("PLAYING" to "در حال بازی", "COMPLETED" to "تمام‌شده", "ON_HOLD" to "ناتمام / متوقف‌شده", "BACKLOG" to "برای بعد")
     var showBulkStatusDialog by remember { mutableStateOf(false) }
@@ -1369,6 +1419,7 @@ private fun ConsoleKadehScreen(
                                 Column(Modifier.weight(1f)) {
                                     Text(game.name, fontWeight = FontWeight.SemiBold)
                                     Text(game.system.title + " • " + game.extension + if (game.discUris.size > 1) " • ${game.discUris.size} دیسک" else "", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                    if (game.rating > 0) Text("امتیاز: " + "★".repeat(game.rating), color = Color(0xFFFFD166), style = MaterialTheme.typography.bodySmall)
                                     if (game.status != "NONE") Text("وضعیت: " + (statuses.firstOrNull { it.first == game.status }?.second ?: "نامشخص"), color = Accent, style = MaterialTheme.typography.bodySmall)
                                     if (game.notes.isNotBlank()) {
                                         Text("📝 " + game.notes.replace("\\n", " "), color = Color(0xFFB9A8FF), style = MaterialTheme.typography.bodySmall, maxLines = 1)
@@ -1730,6 +1781,11 @@ private fun ConsoleKadehScreen(
                         ) {
                             Text("وضعیت بازی: " + (statuses.firstOrNull { it.first == game.status }?.second ?: "بدون وضعیت"))
                         }
+                        Text("امتیاز شخصی: " + if (game.rating == 0) "ثبت نشده" else "${game.rating} از ۵", color = Color(0xFFFFD166))
+                        Text("زمان بازی: ${game.playTimeMinutes / 60} ساعت و ${game.playTimeMinutes % 60} دقیقه")
+                        Text("آخرین اجرا: " + (game.lastPlayedAt?.let { android.text.format.DateFormat.format("yyyy/MM/dd HH:mm", java.util.Date(it)).toString() } ?: "ثبت نشده"), color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(onClick = { editedRating = game.rating; ratingGame = game }, modifier = Modifier.fillMaxWidth()) { Text("ثبت / ویرایش امتیاز") }
+                        OutlinedButton(onClick = { editedPlayTime = game.playTimeMinutes.toString(); playTimeGame = game }, modifier = Modifier.fillMaxWidth()) { Text("ثبت / ویرایش زمان بازی") }
                         OutlinedButton(
                             onClick = { editedCollection = game.collection; collectionGame = game },
                             modifier = Modifier.fillMaxWidth()
@@ -1846,6 +1902,41 @@ private fun ConsoleKadehScreen(
                     }) { Text("اعمال وضعیت") }
                 },
                 dismissButton = { TextButton(onClick = { showBulkStatusDialog = false }) { Text("انصراف") } },
+                containerColor = Panel
+            )
+        }
+        ratingGame?.let { game ->
+            AlertDialog(
+                onDismissRequest = { ratingGame = null },
+                title = { Text("امتیاز شخصی بازی") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("از صفر تا پنج ستاره انتخاب کن.")
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            (0..5).forEach { value ->
+                                TextButton(onClick = { editedRating = value }) { Text(if (value == 0) "۰" else if (value <= editedRating) "★" else "☆", color = Color(0xFFFFD166)) }
+                            }
+                        }
+                        Text(if (editedRating == 0) "بدون امتیاز" else "$editedRating از ۵")
+                    }
+                },
+                confirmButton = { TextButton(onClick = { onSaveGameRating(game.uri, editedRating); selectedGame = game.copy(rating = editedRating); ratingGame = null }) { Text("ذخیره") } },
+                dismissButton = { TextButton(onClick = { ratingGame = null }) { Text("انصراف") } },
+                containerColor = Panel
+            )
+        }
+        playTimeGame?.let { game ->
+            AlertDialog(
+                onDismissRequest = { playTimeGame = null },
+                title = { Text("زمان بازی") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("مجموع زمان بازی را بر حسب دقیقه وارد کن؛ مثلاً ۱۵۰ یعنی ۲ ساعت و ۳۰ دقیقه.")
+                        OutlinedTextField(value = editedPlayTime, onValueChange = { editedPlayTime = it.filter(Char::isDigit).take(8) }, label = { Text("مجموع دقیقه") }, singleLine = true)
+                    }
+                },
+                confirmButton = { TextButton(onClick = { val minutes = editedPlayTime.toLongOrNull() ?: 0L; onSaveGamePlayTime(game.uri, minutes); selectedGame = game.copy(playTimeMinutes = minutes.coerceAtLeast(0L)); playTimeGame = null }) { Text("ذخیره") } },
+                dismissButton = { TextButton(onClick = { playTimeGame = null }) { Text("انصراف") } },
                 containerColor = Panel
             )
         }
