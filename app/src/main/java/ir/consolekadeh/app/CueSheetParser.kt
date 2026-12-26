@@ -34,7 +34,7 @@ object CueSheetParser {
     fun referencedSiblingFileNames(cueText: String): Set<String> =
         referencedFiles(cueText)
             .filter { path ->
-                val normalized = path.replace('\\\\', '/')
+                val normalized = path.replace('\\', '/')
                 normalized.isNotBlank() && '/' !in normalized
             }
             .map { it.lowercase() }
