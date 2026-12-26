@@ -133,4 +133,16 @@ class CoreLogicTest {
         assertTrue(grouped.all { it.discUris.size == 1 })
     }
 
+
+    @Test
+    fun onlyMatchesDirectSiblingCueReferences() {
+        val cue = """
+            FILE "track.bin" BINARY
+            FILE "subfolder/track.bin" BINARY
+            FILE "other\\\\nested.bin" BINARY
+        """.trimIndent()
+
+        assertEquals(setOf("track.bin"), CueSheetParser.referencedSiblingFileNames(cue))
+    }
+
 }
