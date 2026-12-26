@@ -1132,7 +1132,6 @@ class MainActivity : ComponentActivity() {
     private fun scanFolder(uri: Uri) {
         scanning = true
         lifecycleScope.launch(Dispatchers.IO) {
-            val root = DocumentFile.fromTreeUri(this@MainActivity, uri)
             val found = mutableListOf<DetectedGame>()
             val cueParentByUri = mutableMapOf<String, String>()
             fun readCueReferences(cue: DocumentFile): Set<String> {
@@ -1191,7 +1190,14 @@ class MainActivity : ComponentActivity() {
                 }
             }
             try {
-                if (root != null) walk(root)
+                // Never replace a populated library when the saved SAF folder is missing,
+                // no longer readable, or no longer a directory (for example, revoked access).
+                val root = DocumentFile.fromTreeUri(this@MainActivity, uri)
+                    ?: error("Selected library folder is unavailable")
+                check(root.exists() && root.isDirectory && root.canRead()) {
+                    "Selected library folder is unavailable or unreadable"
+                }
+                walk(root)
                 val unique = DiscGrouping.groupCueDiscs(found.distinctBy { it.uri }, cueParentByUri)
                 val previousGames = database.gameDao().getAll().associateBy { it.uri }
                 val withCovers = unique.map { game ->
