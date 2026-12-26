@@ -1137,20 +1137,27 @@ class MainActivity : ComponentActivity() {
             val found = mutableListOf<DetectedGame>()
             val cueParentByUri = mutableMapOf<String, String>()
             fun readCueReferences(cue: DocumentFile): Set<String> {
-                val text = runCatching {
-                    contentResolver.openInputStream(cue.uri)?.use { input ->
-                        val output = java.io.ByteArrayOutputStream()
-                        val buffer = ByteArray(4096)
-                        var total = 0
-                        while (total < 1024 * 1024) {
-                            val count = input.read(buffer, 0, minOf(buffer.size, 1024 * 1024 - total))
-                            if (count <= 0) break
-                            output.write(buffer, 0, count)
-                            total += count
-                        }
-                        output.toString(Charsets.UTF_8.name())
+                check(cue.exists() && cue.isFile && cue.canRead()) {
+                    "A CUE sheet is unavailable or unreadable"
+                }
+                val text = contentResolver.openInputStream(cue.uri)?.use { input ->
+                    val output = java.io.ByteArrayOutputStream()
+                    val buffer = ByteArray(4096)
+                    var total = 0
+                    val maxBytes = 1024 * 1024
+                    while (total < maxBytes) {
+                        val count = input.read(buffer, 0, minOf(buffer.size, maxBytes - total))
+                        if (count < 0) break
+                        if (count == 0) continue
+                        output.write(buffer, 0, count)
+                        total += count
                     }
-                }.getOrNull() ?: return emptySet()
+                    // Do not silently parse a truncated CUE file: it could hide the wrong BIN.
+                    check(total < maxBytes || input.read() < 0) {
+                        "CUE sheet exceeds the supported 1 MiB size limit"
+                    }
+                    output.toString(Charsets.UTF_8.name())
+                } ?: error("Cannot open CUE sheet")
                 return CueSheetParser.referencedSiblingFileNames(text)
             }
 
