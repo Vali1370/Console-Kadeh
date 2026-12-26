@@ -1130,6 +1130,8 @@ class MainActivity : ComponentActivity() {
     }.getOrNull()
 
     private fun scanFolder(uri: Uri) {
+        // Ignore duplicate requests while a scan is already in progress.
+        if (scanning) return
         scanning = true
         lifecycleScope.launch(Dispatchers.IO) {
             val found = mutableListOf<DetectedGame>()
