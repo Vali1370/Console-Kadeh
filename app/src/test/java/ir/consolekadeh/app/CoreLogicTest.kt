@@ -63,6 +63,15 @@ class CoreLogicTest {
     }
 
     @Test
+    fun matchesConsoleNameHintsOnlyAsSeparateTokens() {
+        assertEquals(ConsoleSystem.UNKNOWN, GameFormatDetector.detectByExtension("Switchback.iso"))
+        assertEquals(ConsoleSystem.UNKNOWN, GameFormatDetector.detectByExtension("ThePS2Adventure.iso"))
+        assertEquals(ConsoleSystem.SWITCH, GameFormatDetector.detectByExtension("The_Switch_Edition.iso"))
+        assertEquals(ConsoleSystem.PS2, GameFormatDetector.detectByExtension("Adventure-PS2.iso"))
+        assertEquals(ConsoleSystem.GAMECUBE, GameFormatDetector.detectByExtension("gc-racing.iso"))
+    }
+
+    @Test
     fun cleansDiscSuffixFromTitles() {
         assertEquals("Chrono Trigger", GameFormatDetector.cleanTitle("Chrono_Trigger_Disc_2.iso"))
     }
