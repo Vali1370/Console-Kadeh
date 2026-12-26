@@ -138,11 +138,12 @@ class CoreLogicTest {
     fun onlyMatchesDirectSiblingCueReferences() {
         val cue = """
             FILE "track.bin" BINARY
+            FILE "Track.BIN" BINARY
             FILE "subfolder/track.bin" BINARY
             FILE "other\nested.bin" BINARY
         """.trimIndent()
 
-        assertEquals(setOf("track.bin"), CueSheetParser.referencedSiblingFileNames(cue))
+        assertEquals(setOf("track.bin", "Track.BIN"), CueSheetParser.referencedSiblingFileNames(cue))
     }
 
 }
