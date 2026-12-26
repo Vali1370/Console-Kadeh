@@ -1231,6 +1231,7 @@ class MainActivity : ComponentActivity() {
                     val previous = previousGames[game.uri]
                     game.copy(name = previous?.customName ?: game.name, system = if (previous?.manualSystem == true) ConsoleSystem.valueOf(previous.system) else game.system, coverUri = previous?.coverUri, favorite = previous?.favorite ?: false, manualSystem = previous?.manualSystem ?: false, customName = previous?.customName, notes = previous?.notes ?: "", collection = previous?.collection ?: "", status = previous?.status ?: "NONE", rating = previous?.rating ?: 0, playTimeMinutes = previous?.playTimeMinutes ?: 0L, lastPlayedAt = previous?.lastPlayedAt)
                 }
+                val possibleDuplicateCount = DuplicateGameDetector.findPossibleDuplicates(withCovers).sumOf { it.size }
                 database.gameDao().replaceLibrary(withCovers.map { game ->
                     GameEntity(game.uri, previousGames[game.uri]?.name ?: game.name, game.system.name, game.extension, game.discUris.joinToString("\n"), game.coverUri, game.favorite, game.manualSystem, game.customName, game.notes, game.collection, game.status, game.rating, game.playTimeMinutes, game.lastPlayedAt)
                 })
@@ -1238,6 +1239,13 @@ class MainActivity : ComponentActivity() {
                     scanned.clear()
                     scanned.addAll(withCovers)
                     scanning = false
+                    if (possibleDuplicateCount > 0) {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "$possibleDuplicateCount مورد مشکوک به تکراری بودن پیدا شد؛ فایل‌ها حذف یا ادغام نشدند.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
                 }
             } catch (_: Exception) {
                 withContext(Dispatchers.Main) {
