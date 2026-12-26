@@ -62,10 +62,16 @@ object GameFormatDetector {
 
         // PBP can contain either PSP software or a PS1 title; its signature
         // alone cannot safely identify which console it belongs to.
-        // Nintendo Switch XCI header and PFS0-based package marker.
-        if (hasBytes(0x100, intArrayOf(0x48, 0x45, 0x41, 0x44))) return ConsoleSystem.SWITCH
-        if (hasBytes(0, intArrayOf(0x50, 0x46, 0x53, 0x30)) &&
-            fileName.substringAfterLast('.', "").lowercase() in setOf("nsp", "nsz")) {
+        // Nintendo Switch XCI header marker is meaningful only for XCI files.
+        // Requiring the matching extension avoids classifying unrelated ISO/BIN data
+        // that happens to contain the four-byte sequence at this offset.
+        val extension = fileName.substringAfterLast('.', "").lowercase()
+        if (extension == "xci" && hasBytes(0x100, intArrayOf(0x48, 0x45, 0x41, 0x44))) {
+            return ConsoleSystem.SWITCH
+        }
+        // NSP/NSZ packages use the PFS0 container marker.
+        if (extension in setOf("nsp", "nsz") &&
+            hasBytes(0, intArrayOf(0x50, 0x46, 0x53, 0x30))) {
             return ConsoleSystem.SWITCH
         }
 
