@@ -88,18 +88,25 @@ object GameFormatDetector {
     /** Header I/O is only useful when an extension maps to multiple consoles. */
     fun requiresHeaderInspection(fileName: String): Boolean = candidates(fileName).size > 1
 
+    private fun hasNameHint(fileName: String, vararg hints: String): Boolean =
+        hints.any { hint ->
+            Regex("(?i)(?:^|[._\\s-])${Regex.escape(hint)}(?:$|[._\\s-])")
+                .containsMatchIn(fileName)
+        }
+
     fun detectByExtension(fileName: String): ConsoleSystem {
         val candidates = candidates(fileName)
         if (candidates.size == 1) return candidates.first()
-        val n = fileName.lowercase()
+        // Treat console names as separate filename tokens. Substring matching
+        // misclassified unrelated titles such as "Switchback" as Switch games.
         return when {
-            "ps2" in n -> ConsoleSystem.PS2
-            "ps1" in n || "psx" in n -> ConsoleSystem.PS1
-            "psp" in n -> ConsoleSystem.PSP
-            "wii" in n -> ConsoleSystem.WII
-            "gamecube" in n || "gc-" in n -> ConsoleSystem.GAMECUBE
-            "n64" in n -> ConsoleSystem.N64
-            "switch" in n -> ConsoleSystem.SWITCH
+            hasNameHint(fileName, "ps2") -> ConsoleSystem.PS2
+            hasNameHint(fileName, "ps1", "psx") -> ConsoleSystem.PS1
+            hasNameHint(fileName, "psp") -> ConsoleSystem.PSP
+            hasNameHint(fileName, "wii") -> ConsoleSystem.WII
+            hasNameHint(fileName, "gamecube", "gc") -> ConsoleSystem.GAMECUBE
+            hasNameHint(fileName, "n64") -> ConsoleSystem.N64
+            hasNameHint(fileName, "switch") -> ConsoleSystem.SWITCH
             else -> ConsoleSystem.UNKNOWN
         }
     }
