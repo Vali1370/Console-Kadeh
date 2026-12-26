@@ -72,6 +72,22 @@ class CoreLogicTest {
     }
 
     @Test
+    fun detectsPossibleDuplicatesWithoutMixingConsolesOrBlankTitles() {
+        val first = DetectedGame("Final Fantasy VII", ConsoleSystem.PS1, "ISO", "uri-1")
+        val duplicate = DetectedGame("final_fantasy-vii", ConsoleSystem.PS1, "BIN", "uri-2")
+        val otherConsole = DetectedGame("Final Fantasy VII", ConsoleSystem.PS2, "ISO", "uri-3")
+        val blankA = DetectedGame("...", ConsoleSystem.PS1, "BIN", "uri-4")
+        val blankB = DetectedGame("---", ConsoleSystem.PS1, "BIN", "uri-5")
+
+        val groups = DuplicateGameDetector.findPossibleDuplicates(
+            listOf(first, duplicate, otherConsole, blankA, blankB)
+        )
+
+        assertEquals(1, groups.size)
+        assertEquals(setOf("uri-1", "uri-2"), groups.single().map { it.uri }.toSet())
+    }
+
+    @Test
     fun cleansDiscSuffixFromTitles() {
         assertEquals("Chrono Trigger", GameFormatDetector.cleanTitle("Chrono_Trigger_Disc_2.iso"))
     }
