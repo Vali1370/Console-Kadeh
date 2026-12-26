@@ -1153,6 +1153,10 @@ class MainActivity : ComponentActivity() {
             }
 
             fun walk(dir: DocumentFile) {
+                // A partially readable tree must never be committed as a complete scan.
+                check(dir.exists() && dir.isDirectory && dir.canRead()) {
+                    "A library subfolder is unavailable or unreadable"
+                }
                 val children = dir.listFiles()
                 val referencedBinNames = children
                     .filter { it.isFile && it.name?.substringAfterLast('.', "")?.equals("cue", true) == true }
