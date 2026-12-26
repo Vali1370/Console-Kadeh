@@ -79,6 +79,9 @@ object GameFormatDetector {
         return extensions[ext].orEmpty()
     }
 
+    /** Header I/O is only useful when an extension maps to multiple consoles. */
+    fun requiresHeaderInspection(fileName: String): Boolean = candidates(fileName).size > 1
+
     fun detectByExtension(fileName: String): ConsoleSystem {
         val candidates = candidates(fileName)
         if (candidates.size == 1) return candidates.first()
