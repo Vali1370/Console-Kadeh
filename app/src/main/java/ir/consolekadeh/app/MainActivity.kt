@@ -1182,7 +1182,9 @@ class MainActivity : ComponentActivity() {
                         if (extension == "bin" && fileName in referencedBinNames) {
                             return@forEach
                         }
-                        val headerSystem = if (GameFormatDetector.candidates(fileName).isNotEmpty()) {
+                        // Avoid opening every game file: inspect binary headers only when
+                        // the extension is shared by multiple console formats.
+                        val headerSystem = if (GameFormatDetector.requiresHeaderInspection(fileName)) {
                             readHeader(file.uri)?.let {
                                 GameFormatDetector.detectFromHeader(fileName, it)
                             }
