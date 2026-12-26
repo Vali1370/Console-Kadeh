@@ -37,7 +37,6 @@ object CueSheetParser {
                 val normalized = path.replace('\\', '/')
                 normalized.isNotBlank() && '/' !in normalized
             }
-            .map { it.lowercase() }
             .toSet()
 
 }
