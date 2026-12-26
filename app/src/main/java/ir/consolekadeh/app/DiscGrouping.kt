@@ -15,7 +15,7 @@ object DiscGrouping {
         val cueGames = games.filter { it.extension.equals("CUE", true) }
         val otherGames = games.filterNot { it.extension.equals("CUE", true) }.toMutableList()
         val groups = cueGames.groupBy { game ->
-            val parent = parentByUri[game.uri].orEmpty()
+            val parent = parentByUri[game.uri] ?: "unresolved:${game.uri}"
             "$parent|${baseTitle(game.name).lowercase().replace(Regex("\\s+"), " ").trim()}"
         }
 
