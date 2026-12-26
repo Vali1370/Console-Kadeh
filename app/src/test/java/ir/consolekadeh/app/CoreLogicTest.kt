@@ -44,6 +44,16 @@ class CoreLogicTest {
     }
 
     @Test
+    fun inspectsHeadersOnlyForAmbiguousExtensions() {
+        assertTrue(GameFormatDetector.requiresHeaderInspection("game.iso"))
+        assertTrue(GameFormatDetector.requiresHeaderInspection("game.pbp"))
+        assertTrue(GameFormatDetector.requiresHeaderInspection("game.bin"))
+        assertTrue(!GameFormatDetector.requiresHeaderInspection("game.cue"))
+        assertTrue(!GameFormatDetector.requiresHeaderInspection("game.n64"))
+        assertTrue(!GameFormatDetector.requiresHeaderInspection("game.xci"))
+    }
+
+    @Test
     fun cleansDiscSuffixFromTitles() {
         assertEquals("Chrono Trigger", GameFormatDetector.cleanTitle("Chrono_Trigger_Disc_2.iso"))
     }
