@@ -1167,7 +1167,7 @@ class MainActivity : ComponentActivity() {
                         val extension = fileName.substringAfterLast('.', "").lowercase()
                         // A BIN is hidden only when a sibling CUE explicitly references it.
                         // Unreferenced BIN files remain visible so scanning never loses user files.
-                        if (extension == "bin" && fileName.lowercase() in referencedBinNames) {
+                        if (extension == "bin" && fileName in referencedBinNames) {
                             return@forEach
                         }
                         val headerSystem = if (GameFormatDetector.candidates(fileName).isNotEmpty()) {
