@@ -28,7 +28,16 @@ class CoreLogicTest {
             ConsoleSystem.SWITCH,
             GameFormatDetector.detectFromHeader("game.nsp", byteArrayOf(0x50, 0x46, 0x53, 0x30))
         )
+        assertEquals(
+            ConsoleSystem.SWITCH,
+            GameFormatDetector.detectFromHeader("game.nsz", byteArrayOf(0x50, 0x46, 0x53, 0x30))
+        )
         assertNull(GameFormatDetector.detectFromHeader("game.bin", byteArrayOf(0x50, 0x46, 0x53, 0x30)))
+
+        val unrelated = ByteArray(0x104)
+        byteArrayOf(0x48, 0x45, 0x41, 0x44).copyInto(unrelated, 0x100)
+        assertNull(GameFormatDetector.detectFromHeader("game.bin", unrelated))
+        assertNull(GameFormatDetector.detectFromHeader("game.iso", unrelated))
     }
 
     @Test
