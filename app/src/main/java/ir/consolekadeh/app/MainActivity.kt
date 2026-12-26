@@ -1161,21 +1161,33 @@ class MainActivity : ComponentActivity() {
                 return CueSheetParser.referencedSiblingFileNames(text)
             }
 
+            // Snapshot SAF metadata once per child. DocumentFile properties can cross
+            // the DocumentsProvider boundary, so repeated name/type lookups add avoidable I/O.
+            data class ScannedChild(
+                val document: DocumentFile,
+                val name: String?,
+                val isDirectory: Boolean,
+                val isFile: Boolean
+            )
+
             fun walk(dir: DocumentFile) {
                 // A partially readable tree must never be committed as a complete scan.
                 check(dir.exists() && dir.isDirectory && dir.canRead()) {
                     "A library subfolder is unavailable or unreadable"
                 }
-                val children = dir.listFiles()
+                val children = dir.listFiles().map { child ->
+                    ScannedChild(child, child.name, child.isDirectory, child.isFile)
+                }
                 val referencedBinNames = children
                     .filter { it.isFile && it.name?.substringAfterLast('.', "")?.equals("cue", true) == true }
-                    .flatMap { readCueReferences(it) }
+                    .flatMap { readCueReferences(it.document) }
                     .toSet()
 
-                children.forEach { file ->
-                    if (file.isDirectory) walk(file)
-                    else if (file.isFile) {
-                        val fileName = file.name ?: ""
+                children.forEach { child ->
+                    val file = child.document
+                    if (child.isDirectory) walk(file)
+                    else if (child.isFile) {
+                        val fileName = child.name ?: ""
                         val extension = fileName.substringAfterLast('.', "").lowercase()
                         // A BIN is hidden only when a sibling CUE explicitly references it.
                         // Unreferenced BIN files remain visible so scanning never loses user files.
