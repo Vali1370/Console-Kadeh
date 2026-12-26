@@ -6,7 +6,7 @@ package ir.consolekadeh.app
  */
 object CueSheetParser {
     private val fileRecord = Regex(
-        """^\s*FILE\s+(?:"([^"]+)"|(.+?))\s+\S+\s*$""",
+        """^\s*FILE\s+(?:"([^"]+)"|(?!")(.+?))\s+\S+\s*$""",
         RegexOption.IGNORE_CASE
     )
 
