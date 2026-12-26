@@ -1150,15 +1150,14 @@ class MainActivity : ComponentActivity() {
                         output.toString(Charsets.UTF_8.name())
                     }
                 }.getOrNull() ?: return emptySet()
-                return CueSheetParser.referencedFiles(text)
+                return CueSheetParser.referencedSiblingFileNames(text)
             }
 
             fun walk(dir: DocumentFile) {
                 val children = dir.listFiles()
                 val referencedBinNames = children
                     .filter { it.isFile && it.name?.substringAfterLast('.', "")?.equals("cue", true) == true }
-                    .flatMap { readCueReferences(it).toList() }
-                    .map { it.replace('\\', '/').substringAfterLast('/').lowercase() }
+                    .flatMap { readCueReferences(it) }
                     .toSet()
 
                 children.forEach { file ->
