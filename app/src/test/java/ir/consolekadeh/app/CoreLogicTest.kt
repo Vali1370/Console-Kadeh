@@ -79,7 +79,6 @@ class CoreLogicTest {
         assertEquals(listOf("uri-1", "uri-2"), grouped.single().discUris)
         assertTrue(grouped.single().uri == "uri-1")
     }
-}
 
 
     @Test
@@ -122,3 +121,4 @@ class CoreLogicTest {
         assertEquals(2, grouped.size)
         assertTrue(grouped.all { it.discUris.size == 1 })
     }
+}
