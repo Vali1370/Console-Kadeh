@@ -139,7 +139,7 @@ class CoreLogicTest {
         val cue = """
             FILE "track.bin" BINARY
             FILE "subfolder/track.bin" BINARY
-            FILE "other\\\\nested.bin" BINARY
+            FILE "other\nested.bin" BINARY
         """.trimIndent()
 
         assertEquals(setOf("track.bin"), CueSheetParser.referencedSiblingFileNames(cue))
