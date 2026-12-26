@@ -80,3 +80,45 @@ class CoreLogicTest {
         assertTrue(grouped.single().uri == "uri-1")
     }
 }
+
+
+    @Test
+    fun ignoresMalformedCueFileRecords() {
+        val cue = """
+            FILE "valid track.bin" BINARY
+            FILE "missing type"
+            FILE  BINARY
+            FILE "unterminated.bin BINARY
+            TRACK 01 MODE1/2352
+        """.trimIndent()
+
+        assertEquals(setOf("valid track.bin"), CueSheetParser.referencedFiles(cue))
+    }
+
+    @Test
+    fun doesNotGroupCueDiscsAcrossDifferentFolders() {
+        val disc1 = DetectedGame("Racing Disc 1", ConsoleSystem.PS1, "CUE", "folder-a/disc1.cue")
+        val disc2 = DetectedGame("Racing Disc 2", ConsoleSystem.PS1, "CUE", "folder-b/disc2.cue")
+
+        val grouped = DiscGrouping.groupCueDiscs(
+            listOf(disc1, disc2),
+            mapOf(disc1.uri to "folder-a", disc2.uri to "folder-b")
+        )
+
+        assertEquals(2, grouped.size)
+        assertTrue(grouped.all { it.discUris.size == 1 })
+    }
+
+    @Test
+    fun keepsDuplicateDiscNumbersAsSeparateEntries() {
+        val first = DetectedGame("Adventure Disc 1", ConsoleSystem.PS1, "CUE", "uri-a")
+        val duplicate = DetectedGame("Adventure Disc 1", ConsoleSystem.PS1, "CUE", "uri-b")
+
+        val grouped = DiscGrouping.groupCueDiscs(
+            listOf(first, duplicate),
+            mapOf("uri-a" to "folder", "uri-b" to "folder")
+        )
+
+        assertEquals(2, grouped.size)
+        assertTrue(grouped.all { it.discUris.size == 1 })
+    }
