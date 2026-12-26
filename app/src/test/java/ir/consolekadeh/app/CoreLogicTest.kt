@@ -121,4 +121,16 @@ class CoreLogicTest {
         assertEquals(2, grouped.size)
         assertTrue(grouped.all { it.discUris.size == 1 })
     }
+
+    @Test
+    fun doesNotGroupCueDiscsWhenParentFolderIsUnknown() {
+        val disc1 = DetectedGame("Mystery Disc 1", ConsoleSystem.PS1, "CUE", "uri-1")
+        val disc2 = DetectedGame("Mystery Disc 2", ConsoleSystem.PS1, "CUE", "uri-2")
+
+        val grouped = DiscGrouping.groupCueDiscs(listOf(disc1, disc2), emptyMap())
+
+        assertEquals(2, grouped.size)
+        assertTrue(grouped.all { it.discUris.size == 1 })
+    }
+
 }
