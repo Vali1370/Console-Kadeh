@@ -25,4 +25,19 @@ object CueSheetParser {
         }
         return result
     }
+
+    /**
+     * Names of files that can safely be matched to siblings of the CUE file.
+     * Paths containing directories are deliberately excluded to avoid hiding an
+     * unrelated sibling that happens to share the same basename.
+     */
+    fun referencedSiblingFileNames(cueText: String): Set<String> =
+        referencedFiles(cueText)
+            .filter { path ->
+                val normalized = path.replace('\\\\', '/')
+                normalized.isNotBlank() && '/' !in normalized
+            }
+            .map { it.lowercase() }
+            .toSet()
+
 }
