@@ -2028,6 +2028,24 @@ private fun ConsoleKadehScreen(
                             AsyncImage(model = game.coverUri, contentDescription = "کاور ${game.name}", modifier = Modifier.fillMaxWidth().height(170.dp))
                         }
                         Text(game.system.title + " • " + game.extension)
+                        discSetIssues.firstOrNull { it.title.equals(game.name, ignoreCase = true) }?.let { issue ->
+                            Card(
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFF3A2B1D)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("بررسی مجموعه دیسک‌ها", color = Color(0xFFFFC078), style = MaterialTheme.typography.titleSmall)
+                                    Text("شماره‌های موجود: " + issue.presentNumbers.joinToString("، "))
+                                    if (issue.missingNumbers.isNotEmpty()) {
+                                        Text("دیسک‌های احتمالا گمشده: " + issue.missingNumbers.joinToString("، "), color = Color(0xFFFFB4AB))
+                                    }
+                                    if (issue.duplicateNumbers.isNotEmpty()) {
+                                        Text("شماره‌های تکراری: " + issue.duplicateNumbers.joinToString("، "), color = Color(0xFFFFB4AB))
+                                    }
+                                    Text("این فقط هشدار بر اساس نام فایل‌هاست؛ محتویات دیسک‌ها بررسی نشده است.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                                }
+                            }
+                        }
                         OutlinedButton(
                             onClick = { onToggleFavorite(game.uri, !game.favorite); selectedGame = game.copy(favorite = !game.favorite) },
                             modifier = Modifier.fillMaxWidth()
