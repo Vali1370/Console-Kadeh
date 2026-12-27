@@ -244,4 +244,23 @@ class CoreLogicTest {
         assertEquals(setOf("track.bin", "Track.BIN"), CueSheetParser.referencedSiblingFileNames(cue))
     }
 
+
+    @Test
+    fun fingerprintsMatchOnlyIdenticalFileBytes() = kotlinx.coroutines.runBlocking {
+        val first = FileFingerprint.fromStream(java.io.ByteArrayInputStream("same game data".toByteArray()))
+        val identical = FileFingerprint.fromStream(java.io.ByteArrayInputStream("same game data".toByteArray()))
+        val different = FileFingerprint.fromStream(java.io.ByteArrayInputStream("different data".toByteArray()))
+
+        assertEquals(first.sizeBytes, identical.sizeBytes)
+        assertEquals(first.sha256, identical.sha256)
+        assertTrue(first.sha256 != different.sha256)
+    }
+
+    @Test
+    fun fingerprintUsesActualStreamLength() = kotlinx.coroutines.runBlocking {
+        val bytes = ByteArray(4097) { (it % 251).toByte() }
+        val fingerprint = FileFingerprint.fromStream(java.io.ByteArrayInputStream(bytes))
+        assertEquals(bytes.size.toLong(), fingerprint.sizeBytes)
+        assertEquals(64, fingerprint.sha256.length)
+    }
 }
