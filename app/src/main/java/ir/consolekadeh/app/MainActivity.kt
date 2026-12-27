@@ -50,6 +50,7 @@ private val Accent = Color(0xFF7C5CFC)
 
 class MainActivity : ComponentActivity() {
     private val scanned = mutableStateListOf<DetectedGame>()
+    private var discSetIssues by mutableStateOf<List<DiscSetIssue>>(emptyList())
     private var scanning by mutableStateOf(false)
     private var libraryStats by mutableStateOf<String?>(null)
     private var libraryStatsLoading by mutableStateOf(false)
@@ -204,7 +205,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             ConsoleKadehScreen(
-                scanned, scanning, selectedFolder,
+                scanned, scanning, selectedFolder, discSetIssues,
                 coverSearching, coverCandidates, coverSearchError,
                 libraryStats, libraryStatsLoading,
                 { dismissLibraryStats() },
@@ -1226,7 +1227,7 @@ class MainActivity : ComponentActivity() {
                 }
                 walk(root)
                 val scannedFiles = found.distinctBy { it.uri }
-                val discSetIssues = DiscGrouping.inspectNumberedSets(scannedFiles, cueParentByUri)
+                val foundDiscSetIssues = DiscGrouping.inspectNumberedSets(scannedFiles, cueParentByUri)
                 val unique = DiscGrouping.groupCueDiscs(scannedFiles, cueParentByUri)
                 val previousGames = database.gameDao().getAll().associateBy { it.uri }
                 val withCovers = unique.map { game ->
@@ -1240,13 +1241,14 @@ class MainActivity : ComponentActivity() {
                 withContext(Dispatchers.Main) {
                     scanned.clear()
                     scanned.addAll(withCovers)
+                    discSetIssues = foundDiscSetIssues
                     scanning = false
                     val scanWarnings = buildList {
                         if (possibleDuplicateCount > 0) {
                             add("$" + "possibleDuplicateCount مورد مشکوک به تکراری بودن")
                         }
-                        if (discSetIssues.isNotEmpty()) {
-                            add(discSetIssues.size.toString() + " مجموعه چنددیسکی با شماره‌های ناقص یا تکراری")
+                        if (foundDiscSetIssues.isNotEmpty()) {
+                            add(foundDiscSetIssues.size.toString() + " مجموعه چنددیسکی با شماره‌های ناقص یا تکراری")
                         }
                     }
                     if (scanWarnings.isNotEmpty()) {
@@ -1270,6 +1272,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun ConsoleKadehScreen(
     games: List<DetectedGame>, scanning: Boolean, folder: String,
+    discSetIssues: List<DiscSetIssue>,
     coverSearching: Boolean, coverCandidates: List<CoverCandidate>, coverSearchError: String?,
     libraryStats: String?, libraryStatsLoading: Boolean,
     onDismissLibraryStats: () -> Unit,
