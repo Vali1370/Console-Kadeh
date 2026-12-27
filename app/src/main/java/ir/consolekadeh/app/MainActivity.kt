@@ -1210,9 +1210,9 @@ class MainActivity : ComponentActivity() {
                                 else GameFormatDetector.cleanTitle(fileName),
                                 system, extension.uppercase(), file.uri.toString()
                             )
-                            if (extension == "cue") {
-                                cueParentByUri[file.uri.toString()] = dir.uri.toString()
-                            }
+                            // Keep parent-folder context for every supported format so
+                            // numbered ISO/CHD/CSO/RVZ sets are inspected too, not only CUE files.
+                            cueParentByUri[file.uri.toString()] = dir.uri.toString()
                         }
                     }
                 }
