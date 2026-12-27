@@ -88,6 +88,40 @@ class CoreLogicTest {
     }
 
     @Test
+    fun reportsMissingAndDuplicateDiscNumbersWithinSameFolder() {
+        val games = listOf(
+            DetectedGame("Saga Disc 1", ConsoleSystem.PS1, "CUE", "one"),
+            DetectedGame("Saga Disc 3", ConsoleSystem.PS1, "CUE", "three"),
+            DetectedGame("Saga Disc 3", ConsoleSystem.PS1, "CUE", "three-copy"),
+            DetectedGame("Saga Disc 4", ConsoleSystem.PS1, "CUE", "four"),
+            DetectedGame("Saga Disc 2", ConsoleSystem.PS1, "CUE", "other-folder")
+        )
+        val issues = DiscGrouping.inspectNumberedSets(
+            games,
+            mapOf("one" to "folder", "three" to "folder", "three-copy" to "folder",
+                "four" to "folder", "other-folder" to "another")
+        )
+
+        assertEquals(1, issues.size)
+        assertEquals(listOf(1, 3, 4), issues.single().presentNumbers)
+        assertEquals(listOf(2), issues.single().missingNumbers)
+        assertEquals(listOf(3), issues.single().duplicateNumbers)
+    }
+
+    @Test
+    fun doesNotFlagCompleteDiscSetsOrSingleDiscs() {
+        val games = listOf(
+            DetectedGame("Complete CD 1", ConsoleSystem.PS1, "CUE", "c1"),
+            DetectedGame("Complete CD 2", ConsoleSystem.PS1, "CUE", "c2"),
+            DetectedGame("Solo Disc 1", ConsoleSystem.PS1, "CUE", "solo")
+        )
+        val issues = DiscGrouping.inspectNumberedSets(
+            games, mapOf("c1" to "folder", "c2" to "folder", "solo" to "folder")
+        )
+        assertTrue(issues.isEmpty())
+    }
+
+    @Test
     fun cleansDiscSuffixFromTitles() {
         assertEquals("Chrono Trigger", GameFormatDetector.cleanTitle("Chrono_Trigger_Disc_2.iso"))
     }
