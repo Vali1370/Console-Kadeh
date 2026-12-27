@@ -1111,6 +1111,65 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
         }
     }
+    private fun findExactDuplicateFiles() {
+        val snapshot = scanned.toList()
+        if (snapshot.size < 2) {
+            Toast.makeText(this, "برای مقایسه، حداقل دو فایل لازم است.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        Toast.makeText(this, "جستجوی فایل‌های یکسان آغاز شد؛ فایل‌های بزرگ ممکن است زمان‌بر باشند.", Toast.LENGTH_LONG).show()
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                val candidates = mutableListOf<Pair<DetectedGame, Long>>()
+                var unknownSize = 0
+                snapshot.forEach { game ->
+                    val document = DocumentFile.fromSingleUri(this@MainActivity, Uri.parse(game.uri))
+                    val size = document?.length() ?: -1L
+                    if (document != null && document.exists() && document.isFile && document.canRead() && size > 0L) candidates += game to size
+                    else unknownSize++
+                }
+                val fingerprints = mutableListOf<Pair<DetectedGame, FileFingerprint>>()
+                var unreadable = 0
+                var checked = 0
+                candidates.groupBy { it.second }.values.filter { it.size > 1 }.forEach { sameSize ->
+                    sameSize.forEach { (game, _) ->
+                        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                        try {
+                            val fingerprint = contentResolver.openInputStream(Uri.parse(game.uri))?.use { FileFingerprint.fromStream(it) }
+                                ?: error("Cannot open file")
+                            fingerprints += game to fingerprint
+                            checked++
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            unreadable++
+                        }
+                    }
+                }
+                val groups = fingerprints.groupBy { it.second }.values.filter { it.size > 1 }
+                val reclaimable = groups.sumOf { it.first().second.sizeBytes * (it.size - 1).toLong() }
+                Triple(groups, Triple(checked, unreadable, unknownSize), reclaimable)
+            }
+            val groups = result.first
+            val checked = result.second.first
+            val unreadable = result.second.second
+            val unknownSize = result.second.third
+            val sizeLabel = String.format(java.util.Locale.US, "%.2f MB", result.third / (1024.0 * 1024.0))
+            val summary = buildString {
+                append("بررسی تمام شد؛ ").append(checked).append(" فایل خوانده شد. ")
+                if (groups.isEmpty()) append("فایل کاملاً یکسانی پیدا نشد.")
+                else {
+                    append(groups.size).append(" گروه فایل با محتوای کاملاً یکسان پیدا شد. ")
+                    append("فضای قابل آزادسازی بالقوه: ").append(sizeLabel).append(". ")
+                    append(groups.take(4).joinToString(" | ") { group -> group.joinToString(" = ") { it.first.name } })
+                }
+                if (unreadable > 0) append(" ").append(unreadable).append(" فایل قابل خواندن نبود.")
+                if (unknownSize > 0) append(" ").append(unknownSize).append(" فایل با حجم نامشخص از بررسی کنار گذاشته شد.")
+                append(" هیچ فایلی حذف یا تغییر داده نشد.")
+            }
+            Toast.makeText(this@MainActivity, summary, Toast.LENGTH_LONG).show()
+        }
+    }
     private fun getFileInfo(uriString: String): String {
         val document = DocumentFile.fromSingleUri(this, Uri.parse(uriString))
         val name = document?.name ?: "نامشخص"
