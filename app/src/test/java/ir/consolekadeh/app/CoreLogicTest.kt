@@ -263,4 +263,27 @@ class CoreLogicTest {
         assertEquals(bytes.size.toLong(), fingerprint.sizeBytes)
         assertEquals(64, fingerprint.sha256.length)
     }
+
+    @Test
+    fun findsIdenticalContentEvenWhenFileNamesDiffer() {
+        val first = DetectedGame("Game A.iso", ConsoleSystem.PS2, "ISO", "uri-a")
+        val renamedCopy = DetectedGame("Totally Different Name.chd", ConsoleSystem.PS1, "CHD", "uri-b")
+        val unrelated = DetectedGame("Another Game.iso", ConsoleSystem.PS2, "ISO", "uri-c")
+        val same = FileFingerprint(4096L, "a".repeat(64))
+        val different = FileFingerprint(4096L, "b".repeat(64))
+        val groups = ExactDuplicateDetector.findGroups(listOf(first to same, renamedCopy to same, unrelated to different))
+        assertEquals(1, groups.size)
+        assertEquals(setOf("uri-a", "uri-b"), groups.single().map { it.first.uri }.toSet())
+        assertEquals(4096L, ExactDuplicateDetector.potentialReclaimableBytes(groups))
+    }
+
+    @Test
+    fun potentialReclaimableSpaceKeepsOneCopyPerExactGroup() {
+        val one = DetectedGame("One", ConsoleSystem.PS1, "ISO", "one")
+        val two = DetectedGame("Two", ConsoleSystem.PS1, "ISO", "two")
+        val three = DetectedGame("Three", ConsoleSystem.PS1, "ISO", "three")
+        val fingerprint = FileFingerprint(1000L, "c".repeat(64))
+        val groups = ExactDuplicateDetector.findGroups(listOf(one to fingerprint, two to fingerprint, three to fingerprint))
+        assertEquals(2000L, ExactDuplicateDetector.potentialReclaimableBytes(groups))
+    }
 }
