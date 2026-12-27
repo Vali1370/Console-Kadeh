@@ -1225,7 +1225,9 @@ class MainActivity : ComponentActivity() {
                     "Selected library folder is unavailable or unreadable"
                 }
                 walk(root)
-                val unique = DiscGrouping.groupCueDiscs(found.distinctBy { it.uri }, cueParentByUri)
+                val scannedFiles = found.distinctBy { it.uri }
+                val discSetIssues = DiscGrouping.inspectNumberedSets(scannedFiles, cueParentByUri)
+                val unique = DiscGrouping.groupCueDiscs(scannedFiles, cueParentByUri)
                 val previousGames = database.gameDao().getAll().associateBy { it.uri }
                 val withCovers = unique.map { game ->
                     val previous = previousGames[game.uri]
@@ -1239,10 +1241,18 @@ class MainActivity : ComponentActivity() {
                     scanned.clear()
                     scanned.addAll(withCovers)
                     scanning = false
-                    if (possibleDuplicateCount > 0) {
+                    val scanWarnings = buildList {
+                        if (possibleDuplicateCount > 0) {
+                            add("$" + "possibleDuplicateCount مورد مشکوک به تکراری بودن")
+                        }
+                        if (discSetIssues.isNotEmpty()) {
+                            add(discSetIssues.size.toString() + " مجموعه چنددیسکی با شماره‌های ناقص یا تکراری")
+                        }
+                    }
+                    if (scanWarnings.isNotEmpty()) {
                         Toast.makeText(
                             this@MainActivity,
-                            "$possibleDuplicateCount مورد مشکوک به تکراری بودن پیدا شد؛ فایل‌ها حذف یا ادغام نشدند.",
+                            scanWarnings.joinToString("؛ ") + " پیدا شد. هیچ فایلی حذف یا ادغام نشد.",
                             Toast.LENGTH_LONG
                         ).show()
                     }
