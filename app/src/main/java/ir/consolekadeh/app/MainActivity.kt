@@ -1316,6 +1316,7 @@ private fun ConsoleKadehScreen(
 ) {
     var query by remember { mutableStateOf("") }
     var showLibraryHealth by remember { mutableStateOf(false) }
+    var duplicateReviewGroup by remember { mutableStateOf<List<DetectedGame>?>(null) }
     var confirmCleanupCovers by remember { mutableStateOf(false) }
     var selectedGame by remember { mutableStateOf<DetectedGame?>(null) }
     var confirmRemoveGame by remember { mutableStateOf<DetectedGame?>(null) }
@@ -1608,7 +1609,12 @@ private fun ConsoleKadehScreen(
                                 Text("بازی‌های ثبت‌شده: ${games.size}")
                                 Text("گروه‌های احتمالا تکراری: ${possibleDuplicates.size}")
                                 possibleDuplicates.take(5).forEach { group ->
-                                    Text("• " + group.first().name + " (${group.size} مورد)", color = Color(0xFFFFC078))
+                                    TextButton(
+                                        onClick = { duplicateReviewGroup = group },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text("بررسی «${group.first().name}» — ${group.size} مورد", color = Color(0xFFFFC078))
+                                    }
                                 }
                                 Text("مجموعه‌های دارای شماره دیسک گمشده یا تکراری: ${discSetIssues.size}")
                                 discSetIssues.take(5).forEach { issue ->
@@ -1627,6 +1633,34 @@ private fun ConsoleKadehScreen(
                             }
                         },
                         confirmButton = { TextButton(onClick = { showLibraryHealth = false }) { Text("بستن") } },
+                        containerColor = Panel
+                    )
+                }
+                duplicateReviewGroup?.let { group ->
+                    AlertDialog(
+                        onDismissRequest = { duplicateReviewGroup = null },
+                        title = { Text("بررسی موارد احتمالا تکراری") },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("این موارد عنوان یکسان و کنسول یکسان دارند. هر مورد را جداگانه بازبینی کن؛ هیچ ادغامی انجام نمی‌شود.")
+                                group.forEach { game ->
+                                    OutlinedButton(
+                                        onClick = {
+                                            duplicateReviewGroup = null
+                                            showLibraryHealth = false
+                                            selectedGame = game
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(Modifier.fillMaxWidth()) {
+                                            Text(game.name, color = Color.White)
+                                            Text("${game.system.title} • ${game.extension}", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        confirmButton = { TextButton(onClick = { duplicateReviewGroup = null }) { Text("بستن") } },
                         containerColor = Panel
                     )
                 }
