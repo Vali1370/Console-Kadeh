@@ -53,6 +53,8 @@ class MainActivity : ComponentActivity() {
     private val scanned = mutableStateListOf<DetectedGame>()
     private var discSetIssues by mutableStateOf<List<DiscSetIssue>>(emptyList())
     private var exactDuplicateReport by mutableStateOf<ExactDuplicateReport?>(null)
+    private var exactDuplicateProgress by mutableStateOf<String?>(null)
+    private var exactDuplicateScanJob: Job? = null
     private var scanning by mutableStateOf(false)
     private var libraryStats by mutableStateOf<String?>(null)
     private var libraryStatsLoading by mutableStateOf(false)
@@ -207,7 +209,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             ConsoleKadehScreen(
-                scanned, scanning, selectedFolder, discSetIssues, exactDuplicateReport,
+                scanned, scanning, selectedFolder, discSetIssues, exactDuplicateReport, exactDuplicateProgress,
                 coverSearching, coverCandidates, coverSearchError,
                 libraryStats, libraryStatsLoading,
                 { dismissLibraryStats() },
@@ -218,6 +220,7 @@ class MainActivity : ComponentActivity() {
                 { group -> compareDuplicateFiles(group) },
                 { findExactDuplicateFiles() },
                 { exactDuplicateReport = null },
+                { exactDuplicateScanJob?.cancel() },
                 { gameUri -> selectedCoverTarget = gameUri; coverPicker.launch(arrayOf("image/*")) },
                 { uri -> removeGameCover(uri) },
                 { gameUri, name -> searchOnlineCovers(gameUri, name) },
@@ -1115,52 +1118,74 @@ class MainActivity : ComponentActivity() {
         }
     }
     private fun findExactDuplicateFiles() {
+        if (exactDuplicateScanJob?.isActive == true) return
         exactDuplicateReport = null
         val snapshot = scanned.toList()
         if (snapshot.size < 2) {
             Toast.makeText(this, "برای مقایسه، حداقل دو فایل لازم است.", Toast.LENGTH_SHORT).show()
             return
         }
-        Toast.makeText(this, "جستجوی فایل‌های یکسان آغاز شد؛ فایل‌های بزرگ ممکن است زمان‌بر باشند.", Toast.LENGTH_LONG).show()
-        lifecycleScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                val candidates = mutableListOf<Pair<DetectedGame, Long>>()
-                var unknownSize = 0
-                snapshot.forEach { game ->
-                    val document = DocumentFile.fromSingleUri(this@MainActivity, Uri.parse(game.uri))
-                    val size = document?.length() ?: -1L
-                    if (document != null && document.exists() && document.isFile && document.canRead() && size > 0L) candidates += game to size
-                    else unknownSize++
-                }
-                val fingerprints = mutableListOf<Pair<DetectedGame, FileFingerprint>>()
-                var unreadable = 0
-                var checked = 0
-                candidates.groupBy { it.second }.values.filter { it.size > 1 }.forEach { sameSize ->
-                    sameSize.forEach { (game, _) ->
+        exactDuplicateProgress = "در حال بررسی اندازه فایل‌ها…"
+        exactDuplicateScanJob = lifecycleScope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    val candidates = mutableListOf<Pair<DetectedGame, Long>>()
+                    var unknownSize = 0
+                    snapshot.forEach { game ->
                         kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                        try {
-                            val fingerprint = contentResolver.openInputStream(Uri.parse(game.uri))?.use { FileFingerprint.fromStream(it) }
-                                ?: error("Cannot open file")
-                            fingerprints += game to fingerprint
-                            checked++
-                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                            throw cancelled
-                        } catch (_: Exception) {
-                            unreadable++
+                        val document = DocumentFile.fromSingleUri(this@MainActivity, Uri.parse(game.uri))
+                        val size = document?.length() ?: -1L
+                        if (document != null && document.exists() && document.isFile && document.canRead() && size > 0L) candidates += game to size
+                        else unknownSize++
+                    }
+                    val hashGroups = candidates.groupBy { it.second }.values.filter { it.size > 1 }
+                    val totalToHash = hashGroups.sumOf { it.size }
+                    withContext(Dispatchers.Main) {
+                        exactDuplicateProgress = "در حال محاسبه SHA-256: ۰ از $totalToHash فایل"
+                    }
+                    val fingerprints = mutableListOf<Pair<DetectedGame, FileFingerprint>>()
+                    var unreadable = 0
+                    var checked = 0
+                    var processed = 0
+                    hashGroups.forEach { sameSize ->
+                        sameSize.forEach { (game, _) ->
+                            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                            try {
+                                val fingerprint = contentResolver.openInputStream(Uri.parse(game.uri))?.use { FileFingerprint.fromStream(it) }
+                                    ?: error("Cannot open file")
+                                fingerprints += game to fingerprint
+                                checked++
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                unreadable++
+                            } finally {
+                                processed++
+                                withContext(Dispatchers.Main) {
+                                    exactDuplicateProgress = "در حال محاسبه SHA-256: $processed از $totalToHash فایل"
+                                }
+                            }
                         }
                     }
+                    val groups = ExactDuplicateDetector.findGroups(fingerprints)
+                    val reclaimable = ExactDuplicateDetector.potentialReclaimableBytes(groups)
+                    Triple(groups, Triple(checked, unreadable, unknownSize), reclaimable)
                 }
-                val groups = ExactDuplicateDetector.findGroups(fingerprints)
-                val reclaimable = ExactDuplicateDetector.potentialReclaimableBytes(groups)
-                Triple(groups, Triple(checked, unreadable, unknownSize), reclaimable)
+                exactDuplicateReport = ExactDuplicateReport(
+                    groups = result.first,
+                    checkedCount = result.second.first,
+                    unreadableCount = result.second.second,
+                    unknownSizeCount = result.second.third,
+                    potentialReclaimableBytes = result.third
+                )
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                Toast.makeText(this@MainActivity, "جستجوی SHA-256 لغو شد؛ هیچ فایلی تغییر نکرد.", Toast.LENGTH_SHORT).show()
+            } catch (_: Exception) {
+                Toast.makeText(this@MainActivity, "بررسی فایل‌ها کامل نشد؛ دسترسی فایل‌ها را بررسی کن.", Toast.LENGTH_LONG).show()
+            } finally {
+                exactDuplicateProgress = null
+                exactDuplicateScanJob = null
             }
-            exactDuplicateReport = ExactDuplicateReport(
-                groups = result.first,
-                checkedCount = result.second.first,
-                unreadableCount = result.second.second,
-                unknownSizeCount = result.second.third,
-                potentialReclaimableBytes = result.third
-            )
         }
     }
     private fun getFileInfo(uriString: String): String {
@@ -1363,7 +1388,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun ConsoleKadehScreen(
     games: List<DetectedGame>, scanning: Boolean, folder: String,
-    discSetIssues: List<DiscSetIssue>, exactDuplicateReport: ExactDuplicateReport?,
+    discSetIssues: List<DiscSetIssue>, exactDuplicateReport: ExactDuplicateReport?, exactDuplicateProgress: String?,
     coverSearching: Boolean, coverCandidates: List<CoverCandidate>, coverSearchError: String?,
     libraryStats: String?, libraryStatsLoading: Boolean,
     onDismissLibraryStats: () -> Unit,
@@ -1372,6 +1397,7 @@ private fun ConsoleKadehScreen(
     onCompareDuplicateFiles: (List<DetectedGame>) -> Unit,
     onFindExactDuplicates: () -> Unit,
     onDismissExactDuplicateReport: () -> Unit,
+    onCancelExactDuplicateScan: () -> Unit,
     onChooseCover: (String) -> Unit,
     onRemoveCover: (String) -> Unit,
     onSearchCover: (String, String) -> Unit,
@@ -1702,7 +1728,17 @@ private fun ConsoleKadehScreen(
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text("بازی‌های ثبت‌شده: ${games.size}")
                                 Text("گروه‌های احتمالا تکراری: ${possibleDuplicates.size}")
-                                TextButton(onClick = onFindExactDuplicates, modifier = Modifier.fillMaxWidth()) { Text("جستجوی فایل‌های کاملاً یکسان با SHA-256") }
+                                if (exactDuplicateProgress == null) {
+                                    TextButton(onClick = onFindExactDuplicates, modifier = Modifier.fillMaxWidth()) {
+                                        Text("جستجوی فایل‌های کاملاً یکسان با SHA-256")
+                                    }
+                                } else {
+                                    Text(exactDuplicateProgress, color = Color(0xFFB9A8FF), style = MaterialTheme.typography.bodySmall)
+                                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Accent)
+                                    TextButton(onClick = onCancelExactDuplicateScan, modifier = Modifier.fillMaxWidth()) {
+                                        Text("لغو بررسی", color = MaterialTheme.colorScheme.error)
+                                    }
+                                }
                                 possibleDuplicates.take(5).forEach { group ->
                                     TextButton(
                                         onClick = { duplicateReviewGroup = group },
