@@ -88,6 +88,26 @@ class CoreLogicTest {
     }
 
     @Test
+    fun duplicateDetectionNormalizesPersianArabicLettersAndDigits() {
+        val persian = DetectedGame("کارت ۲", ConsoleSystem.PS1, "BIN", "uri-fa")
+        val arabic = DetectedGame("كارت ٢", ConsoleSystem.PS1, "ISO", "uri-ar")
+        val latin = DetectedGame("Kart 2", ConsoleSystem.PS1, "ISO", "uri-latin")
+
+        val groups = DuplicateGameDetector.findPossibleDuplicates(listOf(persian, arabic, latin))
+
+        assertEquals(1, groups.size)
+        assertEquals(setOf("uri-fa", "uri-ar"), groups.single().map { it.uri }.toSet())
+    }
+
+    @Test
+    fun duplicateDetectionDoesNotUseFuzzyMatchingForDifferentEditions() {
+        val standard = DetectedGame("Game Collection", ConsoleSystem.PS2, "ISO", "uri-standard")
+        val deluxe = DetectedGame("Game Collection Deluxe", ConsoleSystem.PS2, "ISO", "uri-deluxe")
+
+        assertTrue(DuplicateGameDetector.findPossibleDuplicates(listOf(standard, deluxe)).isEmpty())
+    }
+
+    @Test
     fun reportsMissingAndDuplicateDiscNumbersWithinSameFolder() {
         val games = listOf(
             DetectedGame("Saga Disc 1", ConsoleSystem.PS1, "CUE", "one"),
