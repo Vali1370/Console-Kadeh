@@ -257,6 +257,22 @@ class CoreLogicTest {
     }
 
     @Test
+    fun fingerprintsEmptyFilesAndRecognizesTheirExactDuplicates() = kotlinx.coroutines.runBlocking {
+        val empty = FileFingerprint.fromStream(java.io.ByteArrayInputStream(byteArrayOf()))
+        assertEquals(0L, empty.sizeBytes)
+        assertEquals(
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            empty.sha256
+        )
+
+        val first = DetectedGame("Empty A.bin", ConsoleSystem.PS1, "BIN", "empty-a")
+        val second = DetectedGame("Empty B.iso", ConsoleSystem.PS2, "ISO", "empty-b")
+        val groups = ExactDuplicateDetector.findGroups(listOf(first to empty, second to empty))
+        assertEquals(1, groups.size)
+        assertEquals(0L, ExactDuplicateDetector.potentialReclaimableBytes(groups))
+    }
+
+    @Test
     fun fingerprintUsesActualStreamLength() = kotlinx.coroutines.runBlocking {
         val bytes = ByteArray(4097) { (it % 251).toByte() }
         val fingerprint = FileFingerprint.fromStream(java.io.ByteArrayInputStream(bytes))
