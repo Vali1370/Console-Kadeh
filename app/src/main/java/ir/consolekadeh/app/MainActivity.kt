@@ -1315,6 +1315,7 @@ private fun ConsoleKadehScreen(
     onSaveGamePlayTime: (String, Long) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
+    var showLibraryHealth by remember { mutableStateOf(false) }
     var confirmCleanupCovers by remember { mutableStateOf(false) }
     var selectedGame by remember { mutableStateOf<DetectedGame?>(null) }
     var confirmRemoveGame by remember { mutableStateOf<DetectedGame?>(null) }
@@ -1573,6 +1574,61 @@ private fun ConsoleKadehScreen(
                     items(statuses) { (key, label) ->
                         FilterChip(selected = selectedStatus == key, onClick = { selectedStatus = if (selectedStatus == key) null else key }, label = { Text("$label (${games.count { it.status == key }})") })
                     }
+                }
+                val possibleDuplicates = remember(games) { DuplicateGameDetector.findPossibleDuplicates(games) }
+                val gamesWithoutCover = remember(games) { games.filter { it.coverUri.isNullOrBlank() } }
+                if (games.isNotEmpty()) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth().clickable { showLibraryHealth = true },
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1B263B))
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("سلامت کتابخانه", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                                Text(
+                                    "تکراری: ${possibleDuplicates.size} گروه  •  دیسک ناقص: ${discSetIssues.size}  •  بدون کاور: ${gamesWithoutCover.size}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.LightGray
+                                )
+                            }
+                            Icon(Icons.Default.Search, contentDescription = "گزارش سلامت کتابخانه", tint = Accent)
+                        }
+                    }
+                }
+                if (showLibraryHealth) {
+                    AlertDialog(
+                        onDismissRequest = { showLibraryHealth = false },
+                        title = { Text("گزارش سلامت کتابخانه") },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("بازی‌های ثبت‌شده: ${games.size}")
+                                Text("گروه‌های احتمالا تکراری: ${possibleDuplicates.size}")
+                                possibleDuplicates.take(5).forEach { group ->
+                                    Text("• " + group.first().name + " (${group.size} مورد)", color = Color(0xFFFFC078))
+                                }
+                                Text("مجموعه‌های دارای شماره دیسک گمشده یا تکراری: ${discSetIssues.size}")
+                                discSetIssues.take(5).forEach { issue ->
+                                    val details = buildList {
+                                        if (issue.missingNumbers.isNotEmpty()) add("گمشده: " + issue.missingNumbers.joinToString("، "))
+                                        if (issue.duplicateNumbers.isNotEmpty()) add("تکراری: " + issue.duplicateNumbers.joinToString("، "))
+                                    }.joinToString("؛ ")
+                                    Text("• ${issue.title}: $details", color = Color(0xFFFFB4AB))
+                                }
+                                Text("بازی‌های بدون کاور: ${gamesWithoutCover.size}")
+                                gamesWithoutCover.take(5).forEach { Text("• " + it.name) }
+                                if (possibleDuplicates.size > 5 || discSetIssues.size > 5 || gamesWithoutCover.size > 5) {
+                                    Text("برای کوتاه ماندن گزارش، از هر بخش حداکثر ۵ مورد نمایش داده شده است.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                                }
+                                Text("این گزارش صرفاً پیشنهاد بررسی است؛ هیچ فایل یا رکوردی خودکار حذف یا تغییر نمی‌کند.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                            }
+                        },
+                        confirmButton = { TextButton(onClick = { showLibraryHealth = false }) { Text("بستن") } },
+                        containerColor = Panel
+                    )
                 }
                 OutlinedButton(
                     onClick = { selectedGame = visible.random() },
