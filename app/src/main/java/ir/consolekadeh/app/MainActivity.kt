@@ -213,6 +213,7 @@ class MainActivity : ComponentActivity() {
                 { rescanSavedFolder() },
                 { uri -> openGameWithInstalledApp(uri) },
                 { uri -> getFileInfo(uri) },
+                { group -> compareDuplicateFiles(group) },
                 { gameUri -> selectedCoverTarget = gameUri; coverPicker.launch(arrayOf("image/*")) },
                 { uri -> removeGameCover(uri) },
                 { gameUri, name -> searchOnlineCovers(gameUri, name) },
@@ -1072,6 +1073,43 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun compareDuplicateFiles(group: List<DetectedGame>) {
+        if (group.size < 2) return
+        Toast.makeText(this, "محاسبه هش فایل‌ها آغاز شد؛ لطفاً منتظر بمانید.", Toast.LENGTH_LONG).show()
+        lifecycleScope.launch {
+            val outcome = withContext(Dispatchers.IO) {
+                val fingerprints = mutableListOf<Pair<DetectedGame, FileFingerprint>>()
+                var unreadable = 0
+                group.forEach { game ->
+                    val fingerprint = runCatching {
+                        val uri = Uri.parse(game.uri)
+                        val document = DocumentFile.fromSingleUri(this@MainActivity, uri)
+                            ?: error("File metadata unavailable")
+                        check(document.exists() && document.isFile && document.canRead()) { "File is unavailable or unreadable" }
+                        contentResolver.openInputStream(uri)?.use { input -> FileFingerprint.fromStream(input) }
+                            ?: error("Cannot open file")
+                    }.getOrNull()
+                    if (fingerprint == null) unreadable++ else fingerprints += game to fingerprint
+                }
+                val exactGroups = fingerprints.groupBy { it.second }.values.filter { it.size > 1 }
+                Triple(exactGroups, unreadable, fingerprints.size)
+            }
+            val exactGroups = outcome.first
+            val unreadable = outcome.second
+            val checked = outcome.third
+            val message = buildString {
+                append("بررسی SHA-256 تمام شد: ").append(checked).append(" فایل بررسی شد.")
+                if (exactGroups.isEmpty()) append(" فایل کاملاً یکسانی پیدا نشد.")
+                else {
+                    append(" ").append(exactGroups.size).append(" گروه با محتوای کاملاً یکسان پیدا شد: ")
+                    append(exactGroups.joinToString("؛ ") { matches -> matches.joinToString(" = ") { it.first.name } })
+                }
+                if (unreadable > 0) append(" ").append(unreadable).append(" فایل قابل خواندن نبود.")
+                append(" هیچ فایلی تغییر یا حذف نشد.")
+            }
+            Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
+        }
+    }
     private fun getFileInfo(uriString: String): String {
         val document = DocumentFile.fromSingleUri(this, Uri.parse(uriString))
         val name = document?.name ?: "نامشخص"
@@ -1278,6 +1316,7 @@ private fun ConsoleKadehScreen(
     onDismissLibraryStats: () -> Unit,
     onPick: () -> Unit, onRescan: () -> Unit, onOpenDisc: (String) -> Unit,
     onFileInfo: (String) -> String,
+    onCompareDuplicateFiles: (List<DetectedGame>) -> Unit,
     onChooseCover: (String) -> Unit,
     onRemoveCover: (String) -> Unit,
     onSearchCover: (String, String) -> Unit,
@@ -1668,6 +1707,10 @@ private fun ConsoleKadehScreen(
                                         }
                                     }
                                 }
+                                OutlinedButton(onClick = { onCompareDuplicateFiles(group) }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("مقایسه دقیق فایل‌ها با SHA-256")
+                                }
+                                Text("برای فایل‌های بزرگ ممکن است چند دقیقه زمان لازم باشد. محاسبه فقط با درخواست شما انجام می‌شود.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                                 Text("هیچ فایل یا رکوردی در این صفحه حذف، ادغام یا بازنویسی نمی‌شود.", color = Color(0xFFFFC078), style = MaterialTheme.typography.bodySmall)
                             }
                         },
