@@ -28,7 +28,7 @@ object DiscGrouping {
             val number = discPattern.find(game.name)?.groupValues?.getOrNull(1)?.toIntOrNull()
                 ?: return@mapNotNull null
             if (number !in 1..999) return@mapNotNull null
-            val title = baseTitle(game.name).lowercase().replace(Regex("\\\\s+"), " ").trim()
+            val title = baseTitle(game.name).lowercase().replace(Regex("\\s+"), " ").trim()
             if (title.isBlank()) return@mapNotNull null
             Triple("$parent|$title", game.name.let { baseTitle(it) }, number)
         }.groupBy { it.first }
