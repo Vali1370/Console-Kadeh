@@ -1639,25 +1639,36 @@ private fun ConsoleKadehScreen(
                 duplicateReviewGroup?.let { group ->
                     AlertDialog(
                         onDismissRequest = { duplicateReviewGroup = null },
-                        title = { Text("بررسی موارد احتمالا تکراری") },
+                        title = { Text("مقایسه موارد احتمالا تکراری") },
                         text = {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("این موارد عنوان یکسان و کنسول یکسان دارند. هر مورد را جداگانه بازبینی کن؛ هیچ ادغامی انجام نمی‌شود.")
-                                group.forEach { game ->
-                                    OutlinedButton(
-                                        onClick = {
-                                            duplicateReviewGroup = null
-                                            showLibraryHealth = false
-                                            selectedGame = game
-                                        },
+                                Text("مقایسه فقط برای کمک به تصمیم‌گیری است. عنوان و کنسول یکسان به‌تنهایی اثبات تکراری‌بودن فایل نیست.")
+                                group.forEachIndexed { index, game ->
+                                    Card(
+                                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1B263B)),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        Column(Modifier.fillMaxWidth()) {
-                                            Text(game.name, color = Color.White)
-                                            Text("${game.system.title} • ${game.extension}", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                        Column(
+                                            Modifier.fillMaxWidth().padding(10.dp),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Text("مورد ${index + 1}: ${game.name}", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                            Text("کنسول: ${game.system.title}  •  فرمت: ${game.extension}  •  دیسک‌ها: ${game.discUris.size}", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                            Text("کاور: ${if (game.coverUri.isNullOrBlank()) "ندارد" else "دارد"}  •  علاقه‌مندی: ${if (game.favorite) "بله" else "خیر"}", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                            Text("وضعیت: ${game.status}  •  امتیاز: ${game.rating}/5  •  زمان بازی: ${game.playTimeMinutes} دقیقه", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                            Text(onFileInfo(game.uri), color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                            OutlinedButton(
+                                                onClick = {
+                                                    duplicateReviewGroup = null
+                                                    showLibraryHealth = false
+                                                    selectedGame = game
+                                                },
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) { Text("بازکردن جزئیات این مورد") }
                                         }
                                     }
                                 }
+                                Text("هیچ فایل یا رکوردی در این صفحه حذف، ادغام یا بازنویسی نمی‌شود.", color = Color(0xFFFFC078), style = MaterialTheme.typography.bodySmall)
                             }
                         },
                         confirmButton = { TextButton(onClick = { duplicateReviewGroup = null }) { Text("بستن") } },
