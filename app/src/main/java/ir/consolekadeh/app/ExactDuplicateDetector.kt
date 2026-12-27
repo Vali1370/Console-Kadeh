@@ -16,3 +16,13 @@ object ExactDuplicateDetector {
         group.first().second.sizeBytes * (group.size - 1).toLong()
     }
 }
+
+
+/** Full, non-destructive report produced by the library-wide SHA-256 scan. */
+data class ExactDuplicateReport(
+    val groups: List<List<Pair<DetectedGame, FileFingerprint>>>,
+    val checkedCount: Int,
+    val unreadableCount: Int,
+    val unknownSizeCount: Int,
+    val potentialReclaimableBytes: Long
+)
