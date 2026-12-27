@@ -1146,8 +1146,8 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-                val groups = fingerprints.groupBy { it.second }.values.filter { it.size > 1 }
-                val reclaimable = groups.sumOf { it.first().second.sizeBytes * (it.size - 1).toLong() }
+                val groups = ExactDuplicateDetector.findGroups(fingerprints)
+                val reclaimable = ExactDuplicateDetector.potentialReclaimableBytes(groups)
                 Triple(groups, Triple(checked, unreadable, unknownSize), reclaimable)
             }
             val groups = result.first
