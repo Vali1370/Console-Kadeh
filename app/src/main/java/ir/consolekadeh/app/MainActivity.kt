@@ -52,6 +52,7 @@ private val Accent = Color(0xFF7C5CFC)
 class MainActivity : ComponentActivity() {
     private val scanned = mutableStateListOf<DetectedGame>()
     private var discSetIssues by mutableStateOf<List<DiscSetIssue>>(emptyList())
+    private var exactDuplicateReport by mutableStateOf<ExactDuplicateReport?>(null)
     private var scanning by mutableStateOf(false)
     private var libraryStats by mutableStateOf<String?>(null)
     private var libraryStatsLoading by mutableStateOf(false)
@@ -206,7 +207,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             ConsoleKadehScreen(
-                scanned, scanning, selectedFolder, discSetIssues,
+                scanned, scanning, selectedFolder, discSetIssues, exactDuplicateReport,
                 coverSearching, coverCandidates, coverSearchError,
                 libraryStats, libraryStatsLoading,
                 { dismissLibraryStats() },
@@ -216,6 +217,7 @@ class MainActivity : ComponentActivity() {
                 { uri -> getFileInfo(uri) },
                 { group -> compareDuplicateFiles(group) },
                 { findExactDuplicateFiles() },
+                { exactDuplicateReport = null },
                 { gameUri -> selectedCoverTarget = gameUri; coverPicker.launch(arrayOf("image/*")) },
                 { uri -> removeGameCover(uri) },
                 { gameUri, name -> searchOnlineCovers(gameUri, name) },
@@ -1113,6 +1115,7 @@ class MainActivity : ComponentActivity() {
         }
     }
     private fun findExactDuplicateFiles() {
+        exactDuplicateReport = null
         val snapshot = scanned.toList()
         if (snapshot.size < 2) {
             Toast.makeText(this, "برای مقایسه، حداقل دو فایل لازم است.", Toast.LENGTH_SHORT).show()
@@ -1151,24 +1154,13 @@ class MainActivity : ComponentActivity() {
                 val reclaimable = ExactDuplicateDetector.potentialReclaimableBytes(groups)
                 Triple(groups, Triple(checked, unreadable, unknownSize), reclaimable)
             }
-            val groups = result.first
-            val checked = result.second.first
-            val unreadable = result.second.second
-            val unknownSize = result.second.third
-            val sizeLabel = String.format(java.util.Locale.US, "%.2f MB", result.third / (1024.0 * 1024.0))
-            val summary = buildString {
-                append("بررسی تمام شد؛ ").append(checked).append(" فایل خوانده شد. ")
-                if (groups.isEmpty()) append("فایل کاملاً یکسانی پیدا نشد.")
-                else {
-                    append(groups.size).append(" گروه فایل با محتوای کاملاً یکسان پیدا شد. ")
-                    append("فضای قابل آزادسازی بالقوه: ").append(sizeLabel).append(". ")
-                    append(groups.take(4).joinToString(" | ") { group -> group.joinToString(" = ") { it.first.name } })
-                }
-                if (unreadable > 0) append(" ").append(unreadable).append(" فایل قابل خواندن نبود.")
-                if (unknownSize > 0) append(" ").append(unknownSize).append(" فایل با حجم نامشخص از بررسی کنار گذاشته شد.")
-                append(" هیچ فایلی حذف یا تغییر داده نشد.")
-            }
-            Toast.makeText(this@MainActivity, summary, Toast.LENGTH_LONG).show()
+            exactDuplicateReport = ExactDuplicateReport(
+                groups = result.first,
+                checkedCount = result.second.first,
+                unreadableCount = result.second.second,
+                unknownSizeCount = result.second.third,
+                potentialReclaimableBytes = result.third
+            )
         }
     }
     private fun getFileInfo(uriString: String): String {
@@ -1371,7 +1363,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun ConsoleKadehScreen(
     games: List<DetectedGame>, scanning: Boolean, folder: String,
-    discSetIssues: List<DiscSetIssue>,
+    discSetIssues: List<DiscSetIssue>, exactDuplicateReport: ExactDuplicateReport?,
     coverSearching: Boolean, coverCandidates: List<CoverCandidate>, coverSearchError: String?,
     libraryStats: String?, libraryStatsLoading: Boolean,
     onDismissLibraryStats: () -> Unit,
@@ -1379,6 +1371,7 @@ private fun ConsoleKadehScreen(
     onFileInfo: (String) -> String,
     onCompareDuplicateFiles: (List<DetectedGame>) -> Unit,
     onFindExactDuplicates: () -> Unit,
+    onDismissExactDuplicateReport: () -> Unit,
     onChooseCover: (String) -> Unit,
     onRemoveCover: (String) -> Unit,
     onSearchCover: (String, String) -> Unit,
@@ -1735,6 +1728,64 @@ private fun ConsoleKadehScreen(
                             }
                         },
                         confirmButton = { TextButton(onClick = { showLibraryHealth = false }) { Text("بستن") } },
+                        containerColor = Panel
+                    )
+                }
+                exactDuplicateReport?.let { report ->
+                    AlertDialog(
+                        onDismissRequest = onDismissExactDuplicateReport,
+                        title = { Text("گزارش فایل‌های کاملاً یکسان") },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                val reclaimable = when {
+                                    report.potentialReclaimableBytes >= 1024L * 1024L * 1024L ->
+                                        String.format(java.util.Locale.US, "%.2f GB", report.potentialReclaimableBytes / (1024.0 * 1024.0 * 1024.0))
+                                    else -> String.format(java.util.Locale.US, "%.2f MB", report.potentialReclaimableBytes / (1024.0 * 1024.0))
+                                }
+                                Text("فایل‌های هش‌شده: ${report.checkedCount}")
+                                Text("گروه‌های دارای محتوای یکسان: ${report.groups.size}")
+                                Text("فضای بالقوه قابل آزادسازی: $reclaimable")
+                                Text("غیرقابل‌خواندن: ${report.unreadableCount}  •  حجم نامشخص: ${report.unknownSizeCount}")
+                                Text("هش یکسان SHA-256 یعنی محتوای بایت‌به‌بایت یکسان؛ این نتیجه لزوماً به معنی یکسان‌بودن ساختار بازی یا دیسک‌ها نیست.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                                if (report.groups.isEmpty()) {
+                                    Text("هیچ فایل کاملاً یکسانی پیدا نشد.")
+                                } else {
+                                    LazyColumn(
+                                        modifier = Modifier.heightIn(max = 420.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        items(report.groups.size) { groupIndex ->
+                                            val group = report.groups[groupIndex]
+                                            Card(
+                                                colors = CardDefaults.cardColors(containerColor = Color(0xFF1B263B)),
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Column(
+                                                    Modifier.fillMaxWidth().padding(10.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    Text("گروه ${groupIndex + 1} — ${group.size} نسخه", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                                    Text("حجم هر نسخه: " + String.format(java.util.Locale.US, "%.2f MB", group.first().second.sizeBytes / (1024.0 * 1024.0)), color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                                    group.forEachIndexed { fileIndex, entry ->
+                                                        val game = entry.first
+                                                        val fingerprint = entry.second
+                                                        Divider(color = Color(0xFF34415A))
+                                                        Text("${fileIndex + 1}. ${game.name}", color = Color.White)
+                                                        Text("کنسول: ${game.system.title}  •  فرمت: ${game.extension}", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                                        Text("SHA-256: ${fingerprint.sha256}", color = Color(0xFFB9A8FF), style = MaterialTheme.typography.bodySmall)
+                                                        Text("شناسه SAF / URI: ${game.uri}", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                Text("هیچ فایلی حذف، جابه‌جا یا تغییر داده نشده است. URI شناسه دسترسی SAF است و الزاماً مسیر واقعی فایل نیست.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = onDismissExactDuplicateReport) { Text("بستن گزارش") }
+                        },
                         containerColor = Panel
                     )
                 }
