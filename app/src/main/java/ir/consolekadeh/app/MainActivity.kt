@@ -1829,6 +1829,19 @@ private fun ConsoleKadehScreen(
                                                         Text("کنسول: ${game.system.title}  •  فرمت: ${game.extension}", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                                                         Text("SHA-256: ${fingerprint.sha256}", color = Color(0xFFB9A8FF), style = MaterialTheme.typography.bodySmall)
                                                         Text("شناسه SAF / URI: ${game.uri}", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                                        Row(
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                        ) {
+                                                            TextButton(onClick = {
+                                                                onDismissExactDuplicateReport()
+                                                                onOpenDisc(game.uri)
+                                                            }) { Text("باز کردن فایل") }
+                                                            TextButton(onClick = {
+                                                                onDismissExactDuplicateReport()
+                                                                selectedGame = game
+                                                            }) { Text("جزئیات بازی") }
+                                                        }
                                                     }
                                                 }
                                             }
