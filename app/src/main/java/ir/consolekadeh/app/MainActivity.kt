@@ -214,6 +214,7 @@ class MainActivity : ComponentActivity() {
                 { uri -> openGameWithInstalledApp(uri) },
                 { uri -> getFileInfo(uri) },
                 { group -> compareDuplicateFiles(group) },
+                { findExactDuplicateFiles() },
                 { gameUri -> selectedCoverTarget = gameUri; coverPicker.launch(arrayOf("image/*")) },
                 { uri -> removeGameCover(uri) },
                 { gameUri, name -> searchOnlineCovers(gameUri, name) },
@@ -1317,6 +1318,7 @@ private fun ConsoleKadehScreen(
     onPick: () -> Unit, onRescan: () -> Unit, onOpenDisc: (String) -> Unit,
     onFileInfo: (String) -> String,
     onCompareDuplicateFiles: (List<DetectedGame>) -> Unit,
+    onFindExactDuplicates: () -> Unit,
     onChooseCover: (String) -> Unit,
     onRemoveCover: (String) -> Unit,
     onSearchCover: (String, String) -> Unit,
@@ -1647,6 +1649,7 @@ private fun ConsoleKadehScreen(
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text("بازی‌های ثبت‌شده: ${games.size}")
                                 Text("گروه‌های احتمالا تکراری: ${possibleDuplicates.size}")
+                                TextButton(onClick = onFindExactDuplicates, modifier = Modifier.fillMaxWidth()) { Text("جستجوی فایل‌های کاملاً یکسان با SHA-256") }
                                 possibleDuplicates.take(5).forEach { group ->
                                     TextButton(
                                         onClick = { duplicateReviewGroup = group },
