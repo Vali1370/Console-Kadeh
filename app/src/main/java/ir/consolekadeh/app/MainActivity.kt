@@ -220,6 +220,7 @@ class MainActivity : ComponentActivity() {
                 { group -> compareDuplicateFiles(group) },
                 { findExactDuplicateFiles() },
                 { exactDuplicateReport = null },
+                { report -> exportExactDuplicateReportCsv(report) },
                 { exactDuplicateScanJob?.cancel() },
                 { gameUri -> selectedCoverTarget = gameUri; coverPicker.launch(arrayOf("image/*")) },
                 { uri -> removeGameCover(uri) },
@@ -370,8 +371,25 @@ class MainActivity : ComponentActivity() {
     private fun csvEscape(value: String): String {
         // Prevent spreadsheet formula injection while preserving RFC 4180 quoting.
         val firstMeaningful = value.trimStart().firstOrNull()
-        val safeValue = if (firstMeaningful in listOf('=', '+', '-', '@')) "'$value" else value
+        val safeValue = if (value.firstOrNull() in listOf('\t', '\r') || firstMeaningful in listOf('=', '+', '-', '@')) "'$value" else value
         return "\"" + safeValue.replace("\"", "\"\"") + "\""
+    }
+
+    private fun exportExactDuplicateReportCsv(report: ExactDuplicateReport) {
+        val rows = mutableListOf("Group ID,File Name,Console,Format,Size Bytes,SHA-256,SAF URI")
+        report.groups.forEachIndexed { groupIndex, group ->
+            group.forEach { entry ->
+                val game = entry.first
+                val fingerprint = entry.second
+                val fields = listOf(
+                    (groupIndex + 1).toString(), game.name, game.system.title, game.extension,
+                    fingerprint.sizeBytes.toString(), fingerprint.sha256, game.uri
+                )
+                rows += fields.joinToString(",") { csvEscape(it) }
+            }
+        }
+        pendingCsvExport = rows.joinToString("\\r\\n")
+        csvExporter.launch("console-kadeh-exact-duplicates.csv")
     }
 
     private fun exportLibraryCsv() {
@@ -1397,6 +1415,7 @@ private fun ConsoleKadehScreen(
     onCompareDuplicateFiles: (List<DetectedGame>) -> Unit,
     onFindExactDuplicates: () -> Unit,
     onDismissExactDuplicateReport: () -> Unit,
+    onExportExactDuplicateReportCsv: (ExactDuplicateReport) -> Unit,
     onCancelExactDuplicateScan: () -> Unit,
     onChooseCover: (String) -> Unit,
     onRemoveCover: (String) -> Unit,
@@ -1820,7 +1839,10 @@ private fun ConsoleKadehScreen(
                             }
                         },
                         confirmButton = {
-                            TextButton(onClick = onDismissExactDuplicateReport) { Text("بستن گزارش") }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(onClick = { onExportExactDuplicateReportCsv(report) }) { Text("خروجی CSV") }
+                                TextButton(onClick = onDismissExactDuplicateReport) { Text("بستن گزارش") }
+                            }
                         },
                         containerColor = Panel
                     )
