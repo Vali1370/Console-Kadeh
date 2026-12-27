@@ -1149,20 +1149,28 @@ class MainActivity : ComponentActivity() {
                 val result = withContext(Dispatchers.IO) {
                     val candidates = mutableListOf<Pair<DetectedGame, Long>>()
                     var unknownSize = 0
+                    var unreadable = 0
                     snapshot.forEach { game ->
                         kotlinx.coroutines.currentCoroutineContext().ensureActive()
                         val document = DocumentFile.fromSingleUri(this@MainActivity, Uri.parse(game.uri))
-                        val size = document?.length() ?: -1L
-                        if (document != null && document.exists() && document.isFile && document.canRead() && size > 0L) candidates += game to size
-                        else unknownSize++
+                        if (document == null || !document.exists() || !document.isFile) {
+                            unknownSize++
+                            return@forEach
+                        }
+                        if (!document.canRead()) {
+                            unreadable++
+                            return@forEach
+                        }
+                        val size = document.length()
+                        if (size < 0L) unknownSize++ else candidates += game to size
                     }
+                    // Zero-byte files have a known size and a valid SHA-256 fingerprint too.
                     val hashGroups = candidates.groupBy { it.second }.values.filter { it.size > 1 }
                     val totalToHash = hashGroups.sumOf { it.size }
                     withContext(Dispatchers.Main) {
                         exactDuplicateProgress = "در حال محاسبه SHA-256: ۰ از $totalToHash فایل"
                     }
                     val fingerprints = mutableListOf<Pair<DetectedGame, FileFingerprint>>()
-                    var unreadable = 0
                     var checked = 0
                     var processed = 0
                     hashGroups.forEach { sameSize ->
