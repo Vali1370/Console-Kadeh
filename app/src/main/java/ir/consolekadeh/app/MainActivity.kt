@@ -16,6 +16,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -1752,7 +1754,10 @@ private fun ConsoleKadehScreen(
                         onDismissRequest = { showLibraryHealth = false },
                         title = { Text("گزارش سلامت کتابخانه") },
                         text = {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Column(
+                                modifier = Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
                                 Text("بازی‌های ثبت‌شده: ${games.size}")
                                 Text("گروه‌های احتمالا تکراری: ${possibleDuplicates.size}")
                                 if (exactDuplicateProgress == null) {
@@ -1766,7 +1771,7 @@ private fun ConsoleKadehScreen(
                                         Text("لغو بررسی", color = MaterialTheme.colorScheme.error)
                                     }
                                 }
-                                possibleDuplicates.take(5).forEach { group ->
+                                possibleDuplicates.forEach { group ->
                                     TextButton(
                                         onClick = { duplicateReviewGroup = group },
                                         modifier = Modifier.fillMaxWidth()
@@ -1775,7 +1780,7 @@ private fun ConsoleKadehScreen(
                                     }
                                 }
                                 Text("مجموعه‌های دارای شماره دیسک گمشده یا تکراری: ${discSetIssues.size}")
-                                discSetIssues.take(5).forEach { issue ->
+                                discSetIssues.forEach { issue ->
                                     val details = buildList {
                                         if (issue.missingNumbers.isNotEmpty()) add("گمشده: " + issue.missingNumbers.joinToString("، "))
                                         if (issue.duplicateNumbers.isNotEmpty()) add("تکراری: " + issue.duplicateNumbers.joinToString("، "))
@@ -1783,10 +1788,7 @@ private fun ConsoleKadehScreen(
                                     Text("• ${issue.title}: $details", color = Color(0xFFFFB4AB))
                                 }
                                 Text("بازی‌های بدون کاور: ${gamesWithoutCover.size}")
-                                gamesWithoutCover.take(5).forEach { Text("• " + it.name) }
-                                if (possibleDuplicates.size > 5 || discSetIssues.size > 5 || gamesWithoutCover.size > 5) {
-                                    Text("برای کوتاه ماندن گزارش، از هر بخش حداکثر ۵ مورد نمایش داده شده است.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
-                                }
+                                gamesWithoutCover.forEach { Text("• " + it.name) }
                                 Text("این گزارش صرفاً پیشنهاد بررسی است؛ هیچ فایل یا رکوردی خودکار حذف یا تغییر نمی‌کند.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
                             }
                         },
