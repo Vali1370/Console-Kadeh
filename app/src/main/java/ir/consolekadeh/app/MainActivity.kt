@@ -1217,15 +1217,15 @@ class MainActivity : ComponentActivity() {
     private fun getFileInfo(uriString: String): String {
         val document = DocumentFile.fromSingleUri(this, Uri.parse(uriString))
         val name = document?.name ?: "نامشخص"
-        val bytes = document?.length() ?: 0L
+        val bytes = document?.length() ?: -1L
         val size = when {
-            bytes <= 0L -> "حجم نامشخص"
+            bytes < 0L -> "حجم نامشخص"
             bytes >= 1024L * 1024L * 1024L -> String.format(java.util.Locale.US, "%.2f GB", bytes / (1024.0 * 1024.0 * 1024.0))
             bytes >= 1024L * 1024L -> String.format(java.util.Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
             bytes >= 1024L -> String.format(java.util.Locale.US, "%.1f KB", bytes / 1024.0)
             else -> "$bytes B"
         }
-        return "نام فایل: $name\\nحجم: $size"
+        return "نام فایل: $name\nحجم: $size"
     }
 
     private fun openGameWithInstalledApp(uriString: String) {
