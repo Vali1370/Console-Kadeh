@@ -302,4 +302,17 @@ class CoreLogicTest {
         val groups = ExactDuplicateDetector.findGroups(listOf(one to fingerprint, two to fingerprint, three to fingerprint))
         assertEquals(2000L, ExactDuplicateDetector.potentialReclaimableBytes(groups))
     }
+
+    @Test
+    fun exactDuplicateDetectionDoesNotCountSameSafUriTwice() {
+        val game = DetectedGame("Same file.iso", ConsoleSystem.PS2, "ISO", "content://same-document")
+        val fingerprint = FileFingerprint(2048L, "d".repeat(64))
+
+        val groups = ExactDuplicateDetector.findGroups(
+            listOf(game to fingerprint, game.copy(name = "Renamed entry") to fingerprint)
+        )
+
+        assertTrue(groups.isEmpty())
+        assertEquals(0L, ExactDuplicateDetector.potentialReclaimableBytes(groups))
+    }
 }
