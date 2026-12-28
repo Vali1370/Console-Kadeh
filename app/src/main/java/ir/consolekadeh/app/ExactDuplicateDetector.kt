@@ -5,7 +5,8 @@ object ExactDuplicateDetector {
     fun findGroups(
         fingerprints: List<Pair<DetectedGame, FileFingerprint>>
     ): List<List<Pair<DetectedGame, FileFingerprint>>> =
-        fingerprints.groupBy { it.second }.values
+        fingerprints.distinctBy { it.first.uri }
+            .groupBy { it.second }.values
             .filter { it.size > 1 }
             .sortedByDescending { group -> group.first().second.sizeBytes }
 
