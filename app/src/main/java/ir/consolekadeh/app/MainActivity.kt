@@ -54,6 +54,8 @@ private val Accent = Color(0xFF7C5CFC)
 class MainActivity : ComponentActivity() {
     private val scanned = mutableStateListOf<DetectedGame>()
     private var discSetIssues by mutableStateOf<List<DiscSetIssue>>(emptyList())
+    private var zeroByteFileUris by mutableStateOf<Set<String>>(emptySet())
+    private var unreadableFileUris by mutableStateOf<Set<String>>(emptySet())
     private var exactDuplicateReport by mutableStateOf<ExactDuplicateReport?>(null)
     private var exactDuplicateProgress by mutableStateOf<String?>(null)
     private var exactDuplicateScanJob: Job? = null
@@ -211,7 +213,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             ConsoleKadehScreen(
-                scanned, scanning, selectedFolder, discSetIssues, exactDuplicateReport, exactDuplicateProgress,
+                scanned, scanning, selectedFolder, discSetIssues, zeroByteFileUris, unreadableFileUris, exactDuplicateReport, exactDuplicateProgress,
                 coverSearching, coverCandidates, coverSearchError,
                 libraryStats, libraryStatsLoading,
                 { dismissLibraryStats() },
@@ -1315,6 +1317,9 @@ class MainActivity : ComponentActivity() {
                 val isFile: Boolean
             )
 
+            val zeroByteUris = mutableSetOf<String>()
+            val unreadableUris = mutableSetOf<String>()
+
             fun walk(dir: DocumentFile) {
                 // A partially readable tree must never be committed as a complete scan.
                 check(dir.exists() && dir.isDirectory && dir.canRead()) {
@@ -1349,6 +1354,8 @@ class MainActivity : ComponentActivity() {
                         val system = headerSystem ?: GameFormatDetector.detectByExtension(fileName)
                         if (system != ConsoleSystem.UNKNOWN ||
                             GameFormatDetector.candidates(fileName).isNotEmpty()) {
+                            if (!runCatching { file.canRead() }.getOrDefault(false)) unreadableUris += file.uri.toString()
+                            else if (runCatching { file.length() }.getOrDefault(-1L) == 0L) zeroByteUris += file.uri.toString()
                             found += DetectedGame(
                                 if (extension == "cue") fileName.substringBeforeLast('.', fileName)
                                 else GameFormatDetector.cleanTitle(fileName),
@@ -1386,6 +1393,8 @@ class MainActivity : ComponentActivity() {
                     scanned.clear()
                     scanned.addAll(withCovers)
                     discSetIssues = foundDiscSetIssues
+                    zeroByteFileUris = zeroByteUris
+                    unreadableFileUris = unreadableUris
                     scanning = false
                     val scanWarnings = buildList {
                         if (possibleDuplicateCount > 0) {
@@ -1416,7 +1425,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun ConsoleKadehScreen(
     games: List<DetectedGame>, scanning: Boolean, folder: String,
-    discSetIssues: List<DiscSetIssue>, exactDuplicateReport: ExactDuplicateReport?, exactDuplicateProgress: String?,
+    discSetIssues: List<DiscSetIssue>, zeroByteFileUris: Set<String>, unreadableFileUris: Set<String>,
+    exactDuplicateReport: ExactDuplicateReport?, exactDuplicateProgress: String?,
     coverSearching: Boolean, coverCandidates: List<CoverCandidate>, coverSearchError: String?,
     libraryStats: String?, libraryStatsLoading: Boolean,
     onDismissLibraryStats: () -> Unit,
@@ -1786,6 +1796,14 @@ private fun ConsoleKadehScreen(
                                         if (issue.duplicateNumbers.isNotEmpty()) add("تکراری: " + issue.duplicateNumbers.joinToString("، "))
                                     }.joinToString("؛ ")
                                     Text("• ${issue.title}: $details", color = Color(0xFFFFB4AB))
+                                }
+                                Text("فایل‌های صفر‌بایتی: ${zeroByteFileUris.size}", color = if (zeroByteFileUris.isEmpty()) Color.LightGray else Color(0xFFFFB4AB))
+                                games.filter { it.uri in zeroByteFileUris }.forEach { game ->
+                                    Text("• ${game.name} — ${game.extension}", color = Color(0xFFFFB4AB))
+                                }
+                                Text("فایل‌های غیرقابل‌خواندن هنگام اسکن: ${unreadableFileUris.size}", color = if (unreadableFileUris.isEmpty()) Color.LightGray else Color(0xFFFFB4AB))
+                                games.filter { it.uri in unreadableFileUris }.forEach { game ->
+                                    Text("• ${game.name} — ${game.extension}", color = Color(0xFFFFB4AB))
                                 }
                                 Text("بازی‌های بدون کاور: ${gamesWithoutCover.size}")
                                 gamesWithoutCover.forEach { Text("• " + it.name) }
