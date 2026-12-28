@@ -1797,17 +1797,17 @@ private fun ConsoleKadehScreen(
                                     }.joinToString("؛ ")
                                     Text("• ${issue.title}: $details", color = Color(0xFFFFB4AB))
                                 }
-                                Text("فایل‌های صفر‌بایتی: ${zeroByteFileUris.size}", color = if (zeroByteFileUris.isEmpty()) Color.LightGray else Color(0xFFFFB4AB))
+                                Text("فایل‌هایی با حجم صفر طبق گزارش SAF: ${zeroByteFileUris.size}", color = if (zeroByteFileUris.isEmpty()) Color.LightGray else Color(0xFFFFB4AB))
                                 games.filter { it.uri in zeroByteFileUris }.forEach { game ->
                                     Text("• ${game.name} — ${game.extension}", color = Color(0xFFFFB4AB))
                                 }
-                                Text("فایل‌های غیرقابل‌خواندن هنگام اسکن: ${unreadableFileUris.size}", color = if (unreadableFileUris.isEmpty()) Color.LightGray else Color(0xFFFFB4AB))
+                                Text("فایل‌هایی که SAF دسترسی خواندنشان را تأیید نکرد: ${unreadableFileUris.size}", color = if (unreadableFileUris.isEmpty()) Color.LightGray else Color(0xFFFFB4AB))
                                 games.filter { it.uri in unreadableFileUris }.forEach { game ->
                                     Text("• ${game.name} — ${game.extension}", color = Color(0xFFFFB4AB))
                                 }
                                 Text("بازی‌های بدون کاور: ${gamesWithoutCover.size}")
                                 gamesWithoutCover.forEach { Text("• " + it.name) }
-                                Text("این گزارش صرفاً پیشنهاد بررسی است؛ هیچ فایل یا رکوردی خودکار حذف یا تغییر نمی‌کند.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                                Text("توجه: اطلاعات حجم و مجوز از DocumentProvider (SAF) دریافت می‌شود و ممکن است در بعضی حافظه‌ها کامل یا دقیق نباشد؛ این موارد به‌تنهایی خرابی فایل را ثابت نمی‌کنند. هیچ فایل یا رکوردی خودکار حذف یا تغییر نمی‌شود.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
                             }
                         },
                         confirmButton = { TextButton(onClick = { showLibraryHealth = false }) { Text("بستن") } },
