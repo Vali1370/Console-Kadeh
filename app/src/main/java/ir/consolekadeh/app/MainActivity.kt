@@ -1819,31 +1819,33 @@ private fun ConsoleKadehScreen(
                                     }.joinToString("؛ ")
                                     Text("• ${issue.title}: $details", color = Color(0xFFFFB4AB))
                                 }
-                                Text("فایل‌هایی با حجم صفر طبق گزارش SAF: ${zeroByteFileUris.size}", color = if (zeroByteFileUris.isEmpty()) Color.LightGray else Color(0xFFFFB4AB))
-                                healthFileLabels.filter { (fileUri, _) -> fileUri in zeroByteFileUris }.forEach { (fileUri, label) ->
+                                val zeroByteEntries = LibraryHealthReport.entries(zeroByteFileUris, healthFileLabels)
+                                val unreadableEntries = LibraryHealthReport.entries(unreadableFileUris, healthFileLabels)
+                                Text("فایل‌هایی با حجم صفر طبق گزارش SAF: ${zeroByteEntries.size}", color = if (zeroByteEntries.isEmpty()) Color.LightGray else Color(0xFFFFB4AB))
+                                zeroByteEntries.forEach { entry ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text("• $label", color = Color(0xFFFFB4AB), modifier = Modifier.weight(1f))
+                                        Text("• ${entry.label}", color = Color(0xFFFFB4AB), modifier = Modifier.weight(1f))
                                         TextButton(onClick = {
                                             showLibraryHealth = false
-                                            onOpenDisc(fileUri)
+                                            onOpenDisc(entry.uri)
                                         }) { Text("آزمایش باز کردن") }
                                     }
                                 }
-                                Text("فایل‌هایی که SAF دسترسی خواندنشان را تأیید نکرد: ${unreadableFileUris.size}", color = if (unreadableFileUris.isEmpty()) Color.LightGray else Color(0xFFFFB4AB))
-                                healthFileLabels.filter { (fileUri, _) -> fileUri in unreadableFileUris }.forEach { (fileUri, label) ->
+                                Text("فایل‌هایی که SAF دسترسی خواندنشان را تأیید نکرد: ${unreadableEntries.size}", color = if (unreadableEntries.isEmpty()) Color.LightGray else Color(0xFFFFB4AB))
+                                unreadableEntries.forEach { entry ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text("• $label", color = Color(0xFFFFB4AB), modifier = Modifier.weight(1f))
+                                        Text("• ${entry.label}", color = Color(0xFFFFB4AB), modifier = Modifier.weight(1f))
                                         TextButton(onClick = {
                                             showLibraryHealth = false
-                                            onOpenDisc(fileUri)
+                                            onOpenDisc(entry.uri)
                                         }) { Text("آزمایش باز کردن") }
                                     }
                                 }
