@@ -56,6 +56,7 @@ class MainActivity : ComponentActivity() {
     private var discSetIssues by mutableStateOf<List<DiscSetIssue>>(emptyList())
     private var zeroByteFileUris by mutableStateOf<Set<String>>(emptySet())
     private var unreadableFileUris by mutableStateOf<Set<String>>(emptySet())
+    private var healthFileLabels by mutableStateOf<Map<String, String>>(emptyMap())
     private var exactDuplicateReport by mutableStateOf<ExactDuplicateReport?>(null)
     private var exactDuplicateProgress by mutableStateOf<String?>(null)
     private var exactDuplicateScanJob: Job? = null
@@ -213,7 +214,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             ConsoleKadehScreen(
-                scanned, scanning, selectedFolder, discSetIssues, zeroByteFileUris, unreadableFileUris, exactDuplicateReport, exactDuplicateProgress,
+                scanned, scanning, selectedFolder, discSetIssues, zeroByteFileUris, unreadableFileUris, healthFileLabels, exactDuplicateReport, exactDuplicateProgress,
                 coverSearching, coverCandidates, coverSearchError,
                 libraryStats, libraryStatsLoading,
                 { dismissLibraryStats() },
@@ -1319,6 +1320,18 @@ class MainActivity : ComponentActivity() {
 
             val zeroByteUris = mutableSetOf<String>()
             val unreadableUris = mutableSetOf<String>()
+            val healthLabels = linkedMapOf<String, String>()
+
+            fun probeFileHealth(file: DocumentFile, label: String) {
+                val fileUri = file.uri.toString()
+                healthLabels.putIfAbsent(fileUri, label)
+                val firstByte = runCatching {
+                    contentResolver.openInputStream(file.uri)?.use { it.read() }
+                        ?: error("DocumentProvider returned no input stream")
+                }
+                if (firstByte.isFailure) unreadableUris += fileUri
+                else if (firstByte.getOrThrow() == -1) zeroByteUris += fileUri
+            }
 
             fun walk(dir: DocumentFile) {
                 // A partially readable tree must never be committed as a complete scan.
@@ -1328,7 +1341,7 @@ class MainActivity : ComponentActivity() {
                 val children = dir.listFiles().map { child ->
                     ScannedChild(child, child.name, child.isDirectory, child.isFile)
                 }
-                val referencedBinNames = children
+                val referencedCueFileNames = children
                     .filter { it.isFile && it.name?.substringAfterLast('.', "")?.equals("cue", true) == true }
                     .flatMap { readCueReferences(it.document) }
                     .toSet()
@@ -1339,9 +1352,14 @@ class MainActivity : ComponentActivity() {
                     else if (child.isFile) {
                         val fileName = child.name ?: ""
                         val extension = fileName.substringAfterLast('.', "").lowercase()
+                        // Probe every file referenced by a CUE (including hidden BIN/WAV tracks)
+                        // without exposing those supporting tracks as separate games.
+                        if (fileName in referencedCueFileNames) {
+                            probeFileHealth(file, "فایل وابسته به CUE: $fileName")
+                        }
                         // A BIN is hidden only when a sibling CUE explicitly references it.
                         // Unreferenced BIN files remain visible so scanning never loses user files.
-                        if (extension == "bin" && fileName in referencedBinNames) {
+                        if (extension == "bin" && fileName in referencedCueFileNames) {
                             return@forEach
                         }
                         // Avoid opening every game file: inspect binary headers only when
@@ -1354,15 +1372,10 @@ class MainActivity : ComponentActivity() {
                         val system = headerSystem ?: GameFormatDetector.detectByExtension(fileName)
                         if (system != ConsoleSystem.UNKNOWN ||
                             GameFormatDetector.candidates(fileName).isNotEmpty()) {
-                            // Probe the actual content stream instead of trusting DocumentFile.length():
-                            // SAF providers may report 0 when a document's size is unknown.
-                            // Reading one byte distinguishes an empty stream without loading game data.
-                            val firstByte = runCatching {
-                                contentResolver.openInputStream(file.uri)?.use { it.read() }
-                                    ?: error("DocumentProvider returned no input stream")
+                            // Probe supported game files too; referenced tracks are already probed above.
+                            if (file.uri.toString() !in healthLabels) {
+                                probeFileHealth(file, "${fileName.substringBeforeLast('.', fileName)} — ${extension.uppercase()}")
                             }
-                            if (firstByte.isFailure) unreadableUris += file.uri.toString()
-                            else if (firstByte.getOrThrow() == -1) zeroByteUris += file.uri.toString()
                             found += DetectedGame(
                                 if (extension == "cue") fileName.substringBeforeLast('.', fileName)
                                 else GameFormatDetector.cleanTitle(fileName),
@@ -1402,6 +1415,7 @@ class MainActivity : ComponentActivity() {
                     discSetIssues = foundDiscSetIssues
                     zeroByteFileUris = zeroByteUris
                     unreadableFileUris = unreadableUris
+                    healthFileLabels = healthLabels.toMap()
                     scanning = false
                     val scanWarnings = buildList {
                         if (possibleDuplicateCount > 0) {
@@ -1432,7 +1446,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun ConsoleKadehScreen(
     games: List<DetectedGame>, scanning: Boolean, folder: String,
-    discSetIssues: List<DiscSetIssue>, zeroByteFileUris: Set<String>, unreadableFileUris: Set<String>,
+    discSetIssues: List<DiscSetIssue>, zeroByteFileUris: Set<String>, unreadableFileUris: Set<String>, healthFileLabels: Map<String, String>,
     exactDuplicateReport: ExactDuplicateReport?, exactDuplicateProgress: String?,
     coverSearching: Boolean, coverCandidates: List<CoverCandidate>, coverSearchError: String?,
     libraryStats: String?, libraryStatsLoading: Boolean,
