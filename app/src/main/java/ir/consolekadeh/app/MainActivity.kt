@@ -1324,7 +1324,8 @@ class MainActivity : ComponentActivity() {
 
             fun probeFileHealth(file: DocumentFile, label: String) {
                 val fileUri = file.uri.toString()
-                healthLabels.putIfAbsent(fileUri, label)
+                // A track can be referenced by more than one CUE sheet; inspect each URI once.
+                if (healthLabels.putIfAbsent(fileUri, label) != null) return
                 val firstByte = runCatching {
                     contentResolver.openInputStream(file.uri)?.use { it.read() }
                         ?: error("DocumentProvider returned no input stream")
