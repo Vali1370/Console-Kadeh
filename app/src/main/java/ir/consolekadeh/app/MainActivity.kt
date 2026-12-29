@@ -1805,30 +1805,36 @@ private fun ConsoleKadehScreen(
                                     Text("• ${issue.title}: $details", color = Color(0xFFFFB4AB))
                                 }
                                 Text("فایل‌هایی با حجم صفر طبق گزارش SAF: ${zeroByteFileUris.size}", color = if (zeroByteFileUris.isEmpty()) Color.LightGray else Color(0xFFFFB4AB))
-                                games.filter { it.uri in zeroByteFileUris }.forEach { game ->
+                                games.flatMap { game ->
+                                    game.discUris.mapIndexed { index, discUri -> Triple(game, discUri, index) }
+                                }.distinctBy { it.second }.filter { it.second in zeroByteFileUris }.forEach { (game, discUri, index) ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text("• ${game.name} — ${game.extension}", color = Color(0xFFFFB4AB), modifier = Modifier.weight(1f))
+                                        val discLabel = if (game.discUris.size > 1) " — دیسک ${index + 1}" else ""
+                                        Text("• ${game.name}${discLabel} — ${game.extension}", color = Color(0xFFFFB4AB), modifier = Modifier.weight(1f))
                                         TextButton(onClick = {
                                             showLibraryHealth = false
-                                            onOpenDisc(game.uri)
+                                            onOpenDisc(discUri)
                                         }) { Text("آزمایش باز کردن") }
                                     }
                                 }
                                 Text("فایل‌هایی که SAF دسترسی خواندنشان را تأیید نکرد: ${unreadableFileUris.size}", color = if (unreadableFileUris.isEmpty()) Color.LightGray else Color(0xFFFFB4AB))
-                                games.filter { it.uri in unreadableFileUris }.forEach { game ->
+                                games.flatMap { game ->
+                                    game.discUris.mapIndexed { index, discUri -> Triple(game, discUri, index) }
+                                }.distinctBy { it.second }.filter { it.second in unreadableFileUris }.forEach { (game, discUri, index) ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text("• ${game.name} — ${game.extension}", color = Color(0xFFFFB4AB), modifier = Modifier.weight(1f))
+                                        val discLabel = if (game.discUris.size > 1) " — دیسک ${index + 1}" else ""
+                                        Text("• ${game.name}${discLabel} — ${game.extension}", color = Color(0xFFFFB4AB), modifier = Modifier.weight(1f))
                                         TextButton(onClick = {
                                             showLibraryHealth = false
-                                            onOpenDisc(game.uri)
+                                            onOpenDisc(discUri)
                                         }) { Text("آزمایش باز کردن") }
                                     }
                                 }
