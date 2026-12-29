@@ -1354,8 +1354,15 @@ class MainActivity : ComponentActivity() {
                         val system = headerSystem ?: GameFormatDetector.detectByExtension(fileName)
                         if (system != ConsoleSystem.UNKNOWN ||
                             GameFormatDetector.candidates(fileName).isNotEmpty()) {
-                            if (!runCatching { file.canRead() }.getOrDefault(false)) unreadableUris += file.uri.toString()
-                            else if (runCatching { file.length() }.getOrDefault(-1L) == 0L) zeroByteUris += file.uri.toString()
+                            // Probe the actual content stream instead of trusting DocumentFile.length():
+                            // SAF providers may report 0 when a document's size is unknown.
+                            // Reading one byte distinguishes an empty stream without loading game data.
+                            val firstByte = runCatching {
+                                contentResolver.openInputStream(file.uri)?.use { it.read() }
+                                    ?: error("DocumentProvider returned no input stream")
+                            }
+                            if (firstByte.isFailure) unreadableUris += file.uri.toString()
+                            else if (firstByte.getOrThrow() == -1) zeroByteUris += file.uri.toString()
                             found += DetectedGame(
                                 if (extension == "cue") fileName.substringBeforeLast('.', fileName)
                                 else GameFormatDetector.cleanTitle(fileName),
@@ -1807,7 +1814,7 @@ private fun ConsoleKadehScreen(
                                 }
                                 Text("بازی‌های بدون کاور: ${gamesWithoutCover.size}")
                                 gamesWithoutCover.forEach { Text("• " + it.name) }
-                                Text("توجه: اطلاعات حجم و مجوز از DocumentProvider (SAF) دریافت می‌شود و ممکن است در بعضی حافظه‌ها کامل یا دقیق نباشد؛ این موارد به‌تنهایی خرابی فایل را ثابت نمی‌کنند. هیچ فایل یا رکوردی خودکار حذف یا تغییر نمی‌شود.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                                Text("بررسی دسترسی با بازکردن جریان فایل و خواندن حداکثر یک بایت انجام می‌شود؛ اگر جریان فوراً پایان یابد، فایل صفر‌بایتی گزارش می‌شود. خطای بازکردن/خواندن به معنی عدم دسترسی در زمان اسکن است، نه اثبات خرابی. هیچ فایل یا رکوردی خودکار حذف یا تغییر نمی‌شود.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
                             }
                         },
                         confirmButton = { TextButton(onClick = { showLibraryHealth = false }) { Text("بستن") } },
