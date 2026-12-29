@@ -315,4 +315,29 @@ class CoreLogicTest {
         assertTrue(groups.isEmpty())
         assertEquals(0L, ExactDuplicateDetector.potentialReclaimableBytes(groups))
     }
+
+    @Test
+    fun libraryHealthReportKeepsEveryDistinctFileAndSortsLabels() {
+        val entries = LibraryHealthReport.entries(
+            setOf("disc-2-uri", "track-uri", "disc-1-uri", "missing-label-uri"),
+            mapOf(
+                "disc-1-uri" to "دیسک ۱",
+                "disc-2-uri" to "دیسک ۲",
+                "track-uri" to "فایل وابسته: track.bin"
+            )
+        )
+
+        assertEquals(
+            listOf("disc-1-uri", "disc-2-uri", "track-uri"),
+            entries.map { it.uri }
+        )
+        assertEquals(3, entries.size)
+        assertTrue(entries.none { it.uri == "missing-label-uri" })
+    }
+
+    @Test
+    fun libraryHealthReportReturnsEmptyListWhenNoFilesAreFlagged() {
+        assertTrue(LibraryHealthReport.entries(emptySet(), emptyMap()).isEmpty())
+    }
+
 }
