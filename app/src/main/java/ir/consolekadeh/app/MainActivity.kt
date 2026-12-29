@@ -1806,11 +1806,31 @@ private fun ConsoleKadehScreen(
                                 }
                                 Text("فایل‌هایی با حجم صفر طبق گزارش SAF: ${zeroByteFileUris.size}", color = if (zeroByteFileUris.isEmpty()) Color.LightGray else Color(0xFFFFB4AB))
                                 games.filter { it.uri in zeroByteFileUris }.forEach { game ->
-                                    Text("• ${game.name} — ${game.extension}", color = Color(0xFFFFB4AB))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("• ${game.name} — ${game.extension}", color = Color(0xFFFFB4AB), modifier = Modifier.weight(1f))
+                                        TextButton(onClick = {
+                                            showLibraryHealth = false
+                                            onOpenDisc(game.uri)
+                                        }) { Text("آزمایش باز کردن") }
+                                    }
                                 }
                                 Text("فایل‌هایی که SAF دسترسی خواندنشان را تأیید نکرد: ${unreadableFileUris.size}", color = if (unreadableFileUris.isEmpty()) Color.LightGray else Color(0xFFFFB4AB))
                                 games.filter { it.uri in unreadableFileUris }.forEach { game ->
-                                    Text("• ${game.name} — ${game.extension}", color = Color(0xFFFFB4AB))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("• ${game.name} — ${game.extension}", color = Color(0xFFFFB4AB), modifier = Modifier.weight(1f))
+                                        TextButton(onClick = {
+                                            showLibraryHealth = false
+                                            onOpenDisc(game.uri)
+                                        }) { Text("آزمایش باز کردن") }
+                                    }
                                 }
                                 Text("بازی‌های بدون کاور: ${gamesWithoutCover.size}")
                                 gamesWithoutCover.forEach { Text("• " + it.name) }
