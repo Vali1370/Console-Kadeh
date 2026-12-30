@@ -1183,14 +1183,19 @@ class MainActivity : ComponentActivity() {
                 val fingerprints = mutableListOf<Pair<DetectedGame, FileFingerprint>>()
                 var unreadable = 0
                 group.forEach { game ->
-                    val fingerprint = runCatching {
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                    val fingerprint = try {
                         val uri = Uri.parse(game.uri)
                         val document = DocumentFile.fromSingleUri(this@MainActivity, uri)
                             ?: error("File metadata unavailable")
-                        check(document.exists() && document.isFile && document.canRead()) { "File is unavailable or unreadable" }
+                        check(document.exists() && document.isFile) { "File is unavailable" }
                         contentResolver.openInputStream(uri)?.use { input -> FileFingerprint.fromStream(input) }
                             ?: error("Cannot open file")
-                    }.getOrNull()
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        null
+                    }
                     if (fingerprint == null) unreadable++ else fingerprints += game to fingerprint
                 }
                 val exactGroups = fingerprints.groupBy { it.second }.values.filter { it.size > 1 }
