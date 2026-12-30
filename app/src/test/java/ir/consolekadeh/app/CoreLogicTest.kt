@@ -340,4 +340,18 @@ class CoreLogicTest {
         assertTrue(LibraryHealthReport.entries(emptySet(), emptyMap()).isEmpty())
     }
 
+    @Test
+    fun libraryHealthReportOmitsBlankLabels() {
+        val entries = LibraryHealthReport.entries(
+            setOf("valid-uri", "blank-uri", "space-uri"),
+            mapOf(
+                "valid-uri" to "Game.iso",
+                "blank-uri" to "",
+                "space-uri" to "   "
+            )
+        )
+
+        assertEquals(listOf("valid-uri"), entries.map { it.uri })
+    }
+
 }
