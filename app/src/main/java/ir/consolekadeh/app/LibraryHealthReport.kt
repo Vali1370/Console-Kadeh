@@ -15,7 +15,7 @@ object LibraryHealthReport {
         labelsByUri: Map<String, String>
     ): List<LibraryHealthEntry> =
         fileUris.mapNotNull { uri ->
-            labelsByUri[uri]?.let { label -> LibraryHealthEntry(uri, label) }
+            labelsByUri[uri]?.takeIf { it.isNotBlank() }?.let { label -> LibraryHealthEntry(uri, label) }
         }.sortedWith(
             compareBy<LibraryHealthEntry> { it.label.lowercase() }
                 .thenBy { it.uri }
