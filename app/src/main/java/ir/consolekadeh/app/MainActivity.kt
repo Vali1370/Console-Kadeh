@@ -770,45 +770,94 @@ class MainActivity : ComponentActivity() {
         require(root.optString("format") == "console-kadeh-backup") { "Wrong backup format" }
         require(root.optInt("version", -1) == 1) { "Unsupported backup version" }
         val array = root.getJSONArray("games")
-        require(array.length() <= 10000) { "Too many games" }
+        require(array.length() in 1..10000) { "Invalid game count" }
+
         val imported = mutableListOf<GameEntity>()
+        val seenUris = mutableSetOf<String>()
         for (index in 0 until array.length()) {
             val item = array.getJSONObject(index)
-            val uri = item.optString("uri").trim()
-            val name = item.optString("name").trim()
-            val system = runCatching { ConsoleSystem.valueOf(item.getString("system")) }.getOrNull()
-            if (uri.isBlank() || name.isBlank() || system == null) continue
+            val uri = item.getString("uri").trim()
+            val name = item.getString("name").trim()
+            require(uri.isNotBlank() && uri.length <= 4096) { "Invalid game URI" }
+            require(name.isNotBlank() && name.length <= 4096) { "Invalid game name" }
+            require(seenUris.add(uri)) { "Duplicate game URI" }
+
+            val systemName = item.getString("system")
+            val system = ConsoleSystem.valueOf(systemName)
+            val extension = item.getString("extension")
+            require(extension.length <= 32) { "Invalid extension" }
+
             val discArray = item.optJSONArray("discUris")
-            val discs = if (discArray == null || discArray.length() == 0) listOf(uri) else
-                (0 until discArray.length()).mapNotNull { discArray.optString(it).takeIf { value -> value.isNotBlank() } }
-                    .ifEmpty { listOf(uri) }
-            val cover = item.optString("coverUri").takeUnless { it.isBlank() || it == "null" }
-            val custom = item.optString("customName").takeUnless { it.isBlank() || it == "null" }
+            require(!item.has("discUris") || discArray != null) { "Invalid disc list" }
+            val discs = if (discArray == null || discArray.length() == 0) {
+                listOf(uri)
+            } else {
+                require(discArray.length() <= 100) { "Too many discs" }
+                (0 until discArray.length()).map { discIndex ->
+                    discArray.getString(discIndex).trim().also { disc ->
+                        require(disc.isNotBlank() && disc.length <= 4096) { "Invalid disc URI" }
+                    }
+                }.distinct()
+            }
+
+            fun optionalString(key: String): String? {
+                if (!item.has(key) || item.isNull(key)) return null
+                return item.getString(key)
+            }
+
+            val cover = optionalString("coverUri")
+            val custom = optionalString("customName")
+            val favorite = if (item.has("favorite")) item.getBoolean("favorite") else false
+            val manualSystem = if (item.has("manualSystem")) item.getBoolean("manualSystem") else false
+            val notes = optionalString("notes") ?: ""
+            val collection = optionalString("collection") ?: ""
+            val status = optionalString("status") ?: "NONE"
+            require(status in setOf("NONE", "PLAYING", "COMPLETED", "ON_HOLD", "BACKLOG")) {
+                "Invalid game status"
+            }
+            val rating = if (item.has("rating")) item.getInt("rating") else 0
+            require(rating in 0..5) { "Invalid rating" }
+            val playTimeMinutes = if (item.has("playTimeMinutes")) item.getLong("playTimeMinutes") else 0L
+            require(playTimeMinutes >= 0L) { "Invalid play time" }
+            val lastPlayedAt = if (!item.has("lastPlayedAt") || item.isNull("lastPlayedAt")) {
+                null
+            } else {
+                item.getLong("lastPlayedAt").also { require(it >= 0L) { "Invalid last played date" } }
+            }
+
             imported += GameEntity(
-                uri = uri, name = name, system = system.name,
-                extension = item.optString("extension"),
+                uri = uri,
+                name = name,
+                system = system.name,
+                extension = extension,
                 discUris = discs.joinToString("\\n"),
                 coverUri = cover,
-                favorite = item.optBoolean("favorite", false),
-                manualSystem = item.optBoolean("manualSystem", false),
+                favorite = favorite,
+                manualSystem = manualSystem,
                 customName = custom,
-                notes = item.optString("notes"),
-                collection = item.optString("collection"),
-                status = item.optString("status", "NONE").takeIf { it in setOf("NONE", "PLAYING", "COMPLETED", "ON_HOLD", "BACKLOG") } ?: "NONE",
-                rating = item.optInt("rating", 0).coerceIn(0, 5),
-                playTimeMinutes = item.optLong("playTimeMinutes", 0L).coerceAtLeast(0L),
-                lastPlayedAt = item.optLong("lastPlayedAt", 0L).takeIf { it > 0L }
+                notes = notes,
+                collection = collection,
+                status = status,
+                rating = rating,
+                playTimeMinutes = playTimeMinutes,
+                lastPlayedAt = lastPlayedAt
             )
         }
-        require(imported.isNotEmpty()) { "No valid game entries" }
-        val merged = (database.gameDao().getAll().associateBy { it.uri } + imported.associateBy { it.uri }).values.toList()
-        database.gameDao().replaceLibrary(merged)
-        val restored = merged.mapNotNull { entity ->
-            val system = runCatching { ConsoleSystem.valueOf(entity.system) }.getOrNull() ?: return@mapNotNull null
+
+        // Validate the complete backup before touching the existing library.
+        val merged = (database.gameDao().getAll().associateBy { it.uri } +
+            imported.associateBy { it.uri }).values.toList()
+        val restored = merged.map { entity ->
+            val system = ConsoleSystem.valueOf(entity.system)
             val discs = entity.discUris.split("\\n").filter { it.isNotBlank() }.ifEmpty { listOf(entity.uri) }
-            DetectedGame(entity.customName ?: entity.name, system, entity.extension, entity.uri, discs,
-                entity.coverUri, entity.favorite, entity.manualSystem, entity.customName, entity.notes, entity.collection, entity.status, entity.rating, entity.playTimeMinutes, entity.lastPlayedAt)
+            DetectedGame(
+                entity.customName ?: entity.name, system, entity.extension, entity.uri, discs,
+                entity.coverUri, entity.favorite, entity.manualSystem, entity.customName, entity.notes,
+                entity.collection, entity.status, entity.rating, entity.playTimeMinutes, entity.lastPlayedAt
+            )
         }
+
+        database.gameDao().replaceLibrary(merged)
         withContext(Dispatchers.Main) {
             scanned.clear()
             scanned.addAll(restored)
