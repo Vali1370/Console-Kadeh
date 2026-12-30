@@ -156,8 +156,18 @@ class MainActivity : ComponentActivity() {
         if (uri != null) {
             lifecycleScope.launch(Dispatchers.IO) {
                 val result = runCatching {
-                    val json = contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                        ?: error("Cannot read backup")
+                    val json = contentResolver.openInputStream(uri)?.use { input ->
+                        val reader = input.bufferedReader(Charsets.UTF_8)
+                        val buffer = CharArray(8192)
+                        val content = StringBuilder()
+                        while (true) {
+                            val count = reader.read(buffer)
+                            if (count < 0) break
+                            require(content.length + count <= 20 * 1024 * 1024) { "Backup too large" }
+                            content.append(buffer, 0, count)
+                        }
+                        content.toString()
+                    } ?: error("Cannot read backup")
                     restoreBackup(json)
                 }
                 withContext(Dispatchers.Main) {
