@@ -207,7 +207,12 @@ class MainActivity : ComponentActivity() {
                 Toast.makeText(this, "اسکن فعلی هنوز تمام نشده؛ پس از پایان دوباره پوشه را انتخاب کن.", Toast.LENGTH_LONG).show()
                 return@registerForActivityResult
             }
-            contentResolver.takePersistableUriPermission(it, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            try {
+                contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: SecurityException) {
+                Toast.makeText(this, "مجوز دسترسی پایدار به پوشه دریافت نشد؛ پوشه دیگری انتخاب کن.", Toast.LENGTH_LONG).show()
+                return@registerForActivityResult
+            }
             scanFolder(it)
         }
     }
