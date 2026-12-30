@@ -1434,6 +1434,9 @@ class MainActivity : ComponentActivity() {
                         ).show()
                     }
                 }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                // Cancellation is a lifecycle/control-flow event, not a scan failure.
+                throw cancelled
             } catch (_: Exception) {
                 withContext(Dispatchers.Main) {
                     scanning = false
