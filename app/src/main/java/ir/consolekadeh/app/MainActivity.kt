@@ -171,7 +171,7 @@ class MainActivity : ComponentActivity() {
                 }
                 withContext(Dispatchers.Main) {
                     result.onSuccess { added ->
-                        Toast.makeText(this@MainActivity, "$added بازی جدید اضافه شد؛ اطلاعات بازی‌های قبلی حفظ شدند.", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this@MainActivity, "$added بازی جدید اضافه شد؛ اطلاعات قبلی حفظ شدند. در گوشی دیگر، پوشه بازی‌ها را دوباره انتخاب کن و برای یافتن موارد تکراری بررسی SHA-256 را اجرا کن.", Toast.LENGTH_LONG).show()
                     }.onFailure {
                         Toast.makeText(this@MainActivity, "فایل پشتیبان معتبر نیست یا قابل خواندن نیست.", Toast.LENGTH_LONG).show()
                     }
