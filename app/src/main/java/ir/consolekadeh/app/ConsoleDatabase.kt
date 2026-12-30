@@ -33,6 +33,13 @@ data class GameEntity(
     val lastPlayedAt: Long? = null
 )
 
+fun mergeBackupLibrary(existing: List<GameEntity>, imported: List<GameEntity>): List<GameEntity> {
+    val merged = linkedMapOf<String, GameEntity>()
+    existing.forEach { merged[it.uri] = it }
+    imported.forEach { merged.putIfAbsent(it.uri, it) }
+    return merged.values.toList()
+}
+
 @Entity(tableName = "game_launches", indices = [Index(value = ["gameUri"])])
 data class GameLaunchEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
