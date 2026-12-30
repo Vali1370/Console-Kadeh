@@ -839,7 +839,7 @@ class MainActivity : ComponentActivity() {
                 name = name,
                 system = system.name,
                 extension = extension,
-                discUris = discs.joinToString("\\n"),
+                discUris = discs.joinToString("\n"),
                 coverUri = cover,
                 favorite = favorite,
                 manualSystem = manualSystem,
@@ -854,11 +854,10 @@ class MainActivity : ComponentActivity() {
         }
 
         // Validate the complete backup before touching the existing library.
-        val merged = (database.gameDao().getAll().associateBy { it.uri } +
-            imported.associateBy { it.uri }).values.toList()
+        val merged = mergeBackupLibrary(database.gameDao().getAll(), imported)
         val restored = merged.map { entity ->
             val system = ConsoleSystem.valueOf(entity.system)
-            val discs = entity.discUris.split("\\n").filter { it.isNotBlank() }.ifEmpty { listOf(entity.uri) }
+            val discs = entity.discUris.split("\n").filter { it.isNotBlank() }.ifEmpty { listOf(entity.uri) }
             DetectedGame(
                 entity.customName ?: entity.name, system, entity.extension, entity.uri, discs,
                 entity.coverUri, entity.favorite, entity.manualSystem, entity.customName, entity.notes,
@@ -1708,7 +1707,7 @@ private fun ConsoleKadehScreen(
                                 Text("بازیابی پشتیبان")
                             }
                         }
-                        Text("بازیابی، اطلاعات را با کتابخانه فعلی ادغام می‌کند. فایل‌های بازی و تصاویر کاور کپی نمی‌شوند؛ دسترسی پوشه‌ها ممکن است نیاز به انتخاب دوباره داشته باشد.",
+                        Text("در ادغام، رکوردهای فعلی و تنظیمات شخصی آن‌ها حفظ می‌شوند و فقط بازی‌های جدید از پشتیبان اضافه می‌شوند. فایل‌های بازی و تصاویر کاور کپی نمی‌شوند؛ دسترسی پوشه‌ها ممکن است نیاز به انتخاب دوباره داشته باشد.",
                             color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                         OutlinedButton(
                             onClick = onLoadLibraryStats,
