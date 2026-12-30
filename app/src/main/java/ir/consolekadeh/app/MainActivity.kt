@@ -190,7 +190,13 @@ class MainActivity : ComponentActivity() {
     private val coverPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         val gameUri = selectedCoverTarget
         if (uri != null && gameUri != null) {
-            runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            try {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: SecurityException) {
+                Toast.makeText(this, "مجوز دسترسی پایدار به تصویر دریافت نشد؛ تصویر دیگری انتخاب کن.", Toast.LENGTH_LONG).show()
+                selectedCoverTarget = null
+                return@registerForActivityResult
+            }
             lifecycleScope.launch(Dispatchers.IO) {
                 database.gameDao().updateCover(gameUri, uri.toString())
                 withContext(Dispatchers.Main) {
