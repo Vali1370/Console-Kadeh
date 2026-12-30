@@ -203,9 +203,11 @@ class MainActivity : ComponentActivity() {
     }
     private val picker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         uri?.let {
+            if (scanning) {
+                Toast.makeText(this, "اسکن فعلی هنوز تمام نشده؛ پس از پایان دوباره پوشه را انتخاب کن.", Toast.LENGTH_LONG).show()
+                return@registerForActivityResult
+            }
             contentResolver.takePersistableUriPermission(it, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            preferences.edit().putString("library_tree_uri", it.toString()).apply()
-            selectedFolder = it.lastPathSegment ?: "پوشه انتخاب‌شده"
             scanFolder(it)
         }
     }
@@ -1411,6 +1413,9 @@ class MainActivity : ComponentActivity() {
                     GameEntity(game.uri, previousGames[game.uri]?.name ?: game.name, game.system.name, game.extension, game.discUris.joinToString("\n"), game.coverUri, game.favorite, game.manualSystem, game.customName, game.notes, game.collection, game.status, game.rating, game.playTimeMinutes, game.lastPlayedAt)
                 })
                 withContext(Dispatchers.Main) {
+                    // Commit the selected folder only after its scan and database update succeed.
+                    preferences.edit().putString("library_tree_uri", uri.toString()).apply()
+                    selectedFolder = uri.lastPathSegment ?: "پوشه انتخاب‌شده"
                     scanned.clear()
                     scanned.addAll(withCovers)
                     discSetIssues = foundDiscSetIssues
