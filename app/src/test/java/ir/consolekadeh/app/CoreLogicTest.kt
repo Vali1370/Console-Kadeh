@@ -354,4 +354,50 @@ class CoreLogicTest {
         assertEquals(listOf("valid-uri"), entries.map { it.uri })
     }
 
+
+    @Test
+    fun backupMergePreservesExistingRecordsAndAddsNewOnes() {
+        val existing = GameEntity(
+            uri = "content://existing",
+            name = "Current name",
+            system = ConsoleSystem.PS2.name,
+            extension = "ISO",
+            coverUri = "content://local-cover",
+            favorite = true,
+            customName = "My title",
+            notes = "Local notes",
+            collection = "Favorites",
+            status = "PLAYING",
+            rating = 5,
+            playTimeMinutes = 240L,
+            lastPlayedAt = 1234L
+        )
+        val importedDuplicate = existing.copy(
+            name = "Older backup name",
+            coverUri = null,
+            favorite = false,
+            customName = null,
+            notes = "",
+            collection = "",
+            status = "NONE",
+            rating = 0,
+            playTimeMinutes = 0L,
+            lastPlayedAt = null
+        )
+        val importedNew = GameEntity(
+            uri = "content://new",
+            name = "New game",
+            system = ConsoleSystem.PSP.name,
+            extension = "ISO"
+        )
+
+        val merged = mergeBackupLibrary(
+            existing = listOf(existing),
+            imported = listOf(importedDuplicate, importedNew)
+        )
+
+        assertEquals(listOf(existing, importedNew), merged)
+    }
+
+
 }
