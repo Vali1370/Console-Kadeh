@@ -170,8 +170,8 @@ class MainActivity : ComponentActivity() {
                     restoreBackup(json)
                 }
                 withContext(Dispatchers.Main) {
-                    result.onSuccess { restored ->
-                        Toast.makeText(this@MainActivity, "$restored بازی از پشتیبان بازیابی/ادغام شد.", Toast.LENGTH_LONG).show()
+                    result.onSuccess { added ->
+                        Toast.makeText(this@MainActivity, "$added بازی جدید اضافه شد؛ اطلاعات بازی‌های قبلی حفظ شدند.", Toast.LENGTH_LONG).show()
                     }.onFailure {
                         Toast.makeText(this@MainActivity, "فایل پشتیبان معتبر نیست یا قابل خواندن نیست.", Toast.LENGTH_LONG).show()
                     }
@@ -854,7 +854,9 @@ class MainActivity : ComponentActivity() {
         }
 
         // Validate the complete backup before touching the existing library.
-        val merged = mergeBackupLibrary(database.gameDao().getAll(), imported)
+        val existing = database.gameDao().getAll()
+        val merged = mergeBackupLibrary(existing, imported)
+        val addedCount = (merged.size - existing.size).coerceAtLeast(0)
         val restored = merged.map { entity ->
             val system = ConsoleSystem.valueOf(entity.system)
             val discs = entity.discUris.split("\n").filter { it.isNotBlank() }.ifEmpty { listOf(entity.uri) }
@@ -870,7 +872,7 @@ class MainActivity : ComponentActivity() {
             scanned.clear()
             scanned.addAll(restored)
         }
-        return imported.size
+        return addedCount
     }
 
     private fun removeFromLibrary(gameUri: String) {
