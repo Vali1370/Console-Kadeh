@@ -38,6 +38,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.lifecycleScope
@@ -1677,6 +1679,7 @@ private fun ConsoleKadehScreen(
         primary = Accent, background = Bg, surface = Panel,
         onBackground = Color.White, onSurface = Color.White
     )) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         ModalNavigationDrawer(
             drawerState = drawerState,
             drawerContent = {
@@ -1811,14 +1814,6 @@ private fun ConsoleKadehScreen(
                     singleLine = true
                 )
                 Spacer(Modifier.height(12.dp))
-                OutlinedButton(
-                    onClick = { drawerScope.launch { drawerState.open() } },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Default.Menu, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("فهرست کنسول‌ها  •  ${selected?.title ?: "همه کنسول‌ها"}")
-                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -2353,6 +2348,7 @@ private fun ConsoleKadehScreen(
                     }
                 }
             }
+        }
         }
         }
         if (showBulkPrefixDialog) {
