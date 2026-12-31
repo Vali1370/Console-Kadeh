@@ -2399,21 +2399,31 @@ private fun ConsoleKadehScreen(
                         }
                         if (visible.isEmpty() && !scanning) {
                             item {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth().padding(20.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                Card(
+                                    modifier = Modifier.fillMaxWidth().padding(8.dp),
+                                    shape = RoundedCornerShape(24.dp),
+                                    colors = CardDefaults.cardColors(containerColor = Color(0xFF151E32)),
+                                    elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
                                 ) {
-                                    Icon(if (games.isEmpty()) Icons.Default.FolderOpen else Icons.Default.Search, contentDescription = null, tint = Accent, modifier = Modifier.size(42.dp))
-                                    Text(if (games.isEmpty()) "کتابخانه هنوز خالی است" else "بازی‌ای با این مشخصات پیدا نشد", fontWeight = FontWeight.Bold)
-                                    if (games.isEmpty()) {
-                                        Button(onClick = onPick) {
-                                            Icon(Icons.Default.FolderOpen, contentDescription = null)
-                                            Spacer(Modifier.width(6.dp))
-                                            Text("انتخاب پوشه بازی‌ها")
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth().padding(24.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Surface(color = Accent.copy(alpha = 0.18f), shape = RoundedCornerShape(22.dp)) {
+                                            Icon(if (games.isEmpty()) Icons.Default.FolderOpen else Icons.Default.Search, contentDescription = null, tint = Color(0xFFB9A8FF), modifier = Modifier.padding(16.dp).size(48.dp))
                                         }
-                                    } else {
-                                        OutlinedButton(onClick = { query = ""; selected = null }) { Text("پاک کردن جستجو و فیلتر") }
+                                        Text(if (games.isEmpty()) "کتابخانه هنوز خالی است" else "بازی‌ای با این مشخصات پیدا نشد", fontWeight = FontWeight.Bold, color = Color.White, style = MaterialTheme.typography.titleMedium)
+                                        if (games.isEmpty()) {
+                                            Text("برای شروع، پوشه‌ای را انتخاب کن که فایل‌های بازی در آن قرار دارند.", color = Color.LightGray)
+                                            Button(onClick = onPick, shape = RoundedCornerShape(14.dp)) {
+                                                Icon(Icons.Default.FolderOpen, contentDescription = null)
+                                                Spacer(Modifier.width(6.dp))
+                                                Text("انتخاب پوشه بازی‌ها")
+                                            }
+                                        } else {
+                                            OutlinedButton(onClick = { query = ""; selected = null }, shape = RoundedCornerShape(14.dp)) { Text("پاک کردن جستجو و فیلتر") }
+                                        }
                                     }
                                 }
                             }
@@ -2507,36 +2517,39 @@ private fun ConsoleKadehScreen(
                     }
                     if (visible.isEmpty() && !scanning) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(20.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            Card(
+                                modifier = Modifier.fillMaxWidth().padding(8.dp),
+                                shape = RoundedCornerShape(24.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFF151E32)),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
                             ) {
-                                Icon(
-                                    if (games.isEmpty()) Icons.Default.FolderOpen else Icons.Default.Search,
-                                    contentDescription = null,
-                                    tint = Accent,
-                                    modifier = Modifier.size(42.dp)
-                                )
-                                if (games.isEmpty()) {
-                                    Text("کتابخانه هنوز خالی است", fontWeight = FontWeight.Bold)
-                                    Text(
-                                        "برای شروع، پوشه‌ای را انتخاب کن که فایل‌های بازی در آن قرار دارند.",
-                                        color = Color.LightGray
-                                    )
-                                    Button(onClick = onPick) {
-                                        Icon(Icons.Default.FolderOpen, contentDescription = null)
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("انتخاب پوشه بازی‌ها")
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(24.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Surface(color = Accent.copy(alpha = 0.18f), shape = RoundedCornerShape(22.dp)) {
+                                        Icon(
+                                            if (games.isEmpty()) Icons.Default.FolderOpen else Icons.Default.Search,
+                                            contentDescription = null,
+                                            tint = Color(0xFFB9A8FF),
+                                            modifier = Modifier.padding(16.dp).size(48.dp)
+                                        )
                                     }
-                                } else {
-                                    Text("بازی‌ای با این مشخصات پیدا نشد", fontWeight = FontWeight.Bold)
-                                    Text(
-                                        "عبارت جستجو یا فیلتر کنسول را تغییر بده، یا همه فیلترها را پاک کن.",
-                                        color = Color.LightGray
-                                    )
-                                    OutlinedButton(onClick = { query = ""; selected = null }) {
-                                        Text("پاک کردن جستجو و فیلتر")
+                                    if (games.isEmpty()) {
+                                        Text("کتابخانه هنوز خالی است", fontWeight = FontWeight.Bold, color = Color.White, style = MaterialTheme.typography.titleMedium)
+                                        Text("برای شروع، پوشه‌ای را انتخاب کن که فایل‌های بازی در آن قرار دارند.", color = Color.LightGray)
+                                        Button(onClick = onPick, shape = RoundedCornerShape(14.dp)) {
+                                            Icon(Icons.Default.FolderOpen, contentDescription = null)
+                                            Spacer(Modifier.width(6.dp))
+                                            Text("انتخاب پوشه بازی‌ها")
+                                        }
+                                    } else {
+                                        Text("بازی‌ای با این مشخصات پیدا نشد", fontWeight = FontWeight.Bold, color = Color.White, style = MaterialTheme.typography.titleMedium)
+                                        Text("عبارت جستجو یا فیلتر کنسول را تغییر بده، یا همه فیلترها را پاک کن.", color = Color.LightGray)
+                                        OutlinedButton(onClick = { query = ""; selected = null }, shape = RoundedCornerShape(14.dp)) {
+                                            Text("پاک کردن جستجو و فیلتر")
+                                        }
                                     }
                                 }
                             }
