@@ -41,6 +41,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalContext
@@ -2317,6 +2319,7 @@ private fun ConsoleKadehScreen(
                                     }
                                 },
                                 shape = RoundedCornerShape(16.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Accent.copy(alpha = 0.28f)),
                                 colors = CardDefaults.cardColors(containerColor = Panel)
                             ) {
                                 Row(
@@ -2333,7 +2336,8 @@ private fun ConsoleKadehScreen(
                                             AsyncImage(
                                                 model = game.coverUri,
                                                 contentDescription = "کاور ${game.name}",
-                                                modifier = Modifier.fillMaxSize()
+                                                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)),
+                                                contentScale = ContentScale.Crop
                                             )
                                         } else {
                                             Icon(Icons.Default.Gamepad, contentDescription = null, tint = Accent, modifier = Modifier.size(34.dp))
@@ -2419,7 +2423,8 @@ private fun ConsoleKadehScreen(
                                 }
                             },
                             shape = RoundedCornerShape(18.dp),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Accent.copy(alpha = 0.34f)),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 5.dp),
                             colors = CardDefaults.cardColors(containerColor = Panel)
                         ) {
                             Column(
@@ -2435,7 +2440,8 @@ private fun ConsoleKadehScreen(
                                         AsyncImage(
                                             model = game.coverUri,
                                             contentDescription = "کاور ${game.name}",
-                                            modifier = Modifier.fillMaxSize()
+                                            modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
+                                            contentScale = ContentScale.Crop
                                         )
                                     } else {
                                         Icon(Icons.Default.Gamepad, contentDescription = null, tint = Accent, modifier = Modifier.size(if (compactGrid) 32.dp else 42.dp))
