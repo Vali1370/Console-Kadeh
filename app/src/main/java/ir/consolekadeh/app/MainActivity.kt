@@ -1722,7 +1722,7 @@ private fun ConsoleKadehScreen(
                             label = { Text("همه کنسول‌ها", fontWeight = if (selected == null) FontWeight.Bold else FontWeight.Medium) },
                             selected = selected == null,
                             onClick = { selected = null; drawerScope.launch { drawerState.close() } },
-                            leadingIcon = { Icon(Icons.Default.Gamepad, contentDescription = null, tint = if (selected == null) Color(0xFFB9A8FF) else Color.LightGray) },
+                            icon = { Icon(Icons.Default.Gamepad, contentDescription = null, tint = if (selected == null) Color(0xFFB9A8FF) else Color.LightGray) },
                             badge = { Surface(color = if (selected == null) Accent.copy(alpha = 0.28f) else Color(0xFF26334D), shape = RoundedCornerShape(10.dp)) { Text(games.size.toString(), modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp), color = Color.White, fontWeight = FontWeight.Bold) } },
                             colors = NavigationDrawerItemDefaults.colors(
                                 selectedContainerColor = Accent.copy(alpha = 0.22f),
@@ -1735,7 +1735,7 @@ private fun ConsoleKadehScreen(
                                 label = { Text(system.title, fontWeight = if (selected == system) FontWeight.Bold else FontWeight.Medium) },
                                 selected = selected == system,
                                 onClick = { selected = system; drawerScope.launch { drawerState.close() } },
-                                leadingIcon = { Icon(Icons.Default.Gamepad, contentDescription = null, tint = if (selected == system) Color(0xFFB9A8FF) else Color.LightGray) },
+                                icon = { Icon(Icons.Default.Gamepad, contentDescription = null, tint = if (selected == system) Color(0xFFB9A8FF) else Color.LightGray) },
                                 badge = { Surface(color = if (selected == system) Accent.copy(alpha = 0.28f) else Color(0xFF26334D), shape = RoundedCornerShape(10.dp)) { Text(games.count { it.system == system }.toString(), modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp), color = Color.White, fontWeight = FontWeight.Bold) } },
                                 colors = NavigationDrawerItemDefaults.colors(
                                     selectedContainerColor = Accent.copy(alpha = 0.22f),
