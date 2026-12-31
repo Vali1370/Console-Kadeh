@@ -2213,30 +2213,92 @@ private fun ConsoleKadehScreen(
                 }
                 if (scanning) LinearProgressIndicator(Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(visible) { game ->
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(bottom = 24.dp)
+                ) {
+                    items(visible, key = { it.uri }) { game ->
                         Card(
-                            modifier = Modifier.clickable { if (selectionMode) { selectedGameUris = if (game.uri in selectedGameUris) selectedGameUris - game.uri else selectedGameUris + game.uri } else selectedGame = game },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    if (selectionMode) {
+                                        selectedGameUris = if (game.uri in selectedGameUris) selectedGameUris - game.uri else selectedGameUris + game.uri
+                                    } else {
+                                        selectedGame = game
+                                    }
+                                },
+                            shape = RoundedCornerShape(18.dp),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                             colors = CardDefaults.cardColors(containerColor = Panel)
                         ) {
-                            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                if (selectionMode) Checkbox(checked = game.uri in selectedGameUris, onCheckedChange = { checked -> selectedGameUris = if (checked) selectedGameUris + game.uri else selectedGameUris - game.uri })
-                                if (game.coverUri != null) {
-                                    AsyncImage(model = game.coverUri, contentDescription = "کاور ${game.name}", modifier = Modifier.size(width = 64.dp, height = 84.dp))
-                                } else {
-                                    Icon(Icons.Default.Gamepad, null, tint = Accent, modifier = Modifier.size(30.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                if (selectionMode) {
+                                    Checkbox(
+                                        checked = game.uri in selectedGameUris,
+                                        onCheckedChange = { checked ->
+                                            selectedGameUris = if (checked) selectedGameUris + game.uri else selectedGameUris - game.uri
+                                        }
+                                    )
                                 }
-                                Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(game.name, fontWeight = FontWeight.SemiBold)
-                                    Text(game.system.title + " • " + game.extension + if (game.discUris.size > 1) " • ${game.discUris.size} دیسک" else "", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
-                                    if (game.rating > 0) Text("امتیاز: " + "★".repeat(game.rating), color = Color(0xFFFFD166), style = MaterialTheme.typography.bodySmall)
-                                    if (game.status != "NONE") Text("وضعیت: " + (statuses.firstOrNull { it.first == game.status }?.second ?: "نامشخص"), color = Accent, style = MaterialTheme.typography.bodySmall)
-                                    if (game.notes.isNotBlank()) {
-                                        Text("📝 " + game.notes.replace("\\n", " "), color = Color(0xFFB9A8FF), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                                Box(
+                                    modifier = Modifier
+                                        .size(width = 76.dp, height = 100.dp)
+                                        .background(Color(0xFF202B45), RoundedCornerShape(12.dp)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (game.coverUri != null) {
+                                        AsyncImage(
+                                            model = game.coverUri,
+                                            contentDescription = "کاور ${game.name}",
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    } else {
+                                        Icon(Icons.Default.Gamepad, contentDescription = null, tint = Accent, modifier = Modifier.size(38.dp))
                                     }
                                 }
-                                Text(if (game.favorite) "⭐" else "☆", modifier = Modifier.clickable { onToggleFavorite(game.uri, !game.favorite) }.padding(8.dp), style = MaterialTheme.typography.titleLarge)
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Text(
+                                        game.name,
+                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        maxLines = 2
+                                    )
+                                    Text(
+                                        game.system.title + "  •  " + game.extension +
+                                            if (game.discUris.size > 1) "  •  ${game.discUris.size} دیسک" else "",
+                                        color = Color.LightGray,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                    if (game.rating > 0) {
+                                        Text("★".repeat(game.rating), color = Color(0xFFFFD166), style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    if (game.status != "NONE") {
+                                        Text(
+                                            statuses.firstOrNull { it.first == game.status }?.second ?: "نامشخص",
+                                            color = Color(0xFFB9A8FF),
+                                            style = MaterialTheme.typography.labelSmall
+                                        )
+                                    }
+                                    if (game.notes.isNotBlank()) {
+                                        Text(
+                                            game.notes.replace("\\n", " "),
+                                            color = Color.LightGray,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                                IconButton(onClick = { onToggleFavorite(game.uri, !game.favorite) }) {
+                                    Text(if (game.favorite) "⭐" else "☆", style = MaterialTheme.typography.titleLarge)
+                                }
                             }
                         }
                     }
