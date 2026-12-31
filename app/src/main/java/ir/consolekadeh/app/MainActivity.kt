@@ -1624,6 +1624,7 @@ private fun ConsoleKadehScreen(
     var sortMenuExpanded by remember { mutableStateOf(false) }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val drawerScope = rememberCoroutineScope()
+    var showLibraryTools by remember { mutableStateOf(false) }
     var selectionMode by remember { mutableStateOf(false) }
     var selectedGameUris by remember { mutableStateOf<Set<String>>(emptySet()) }
     var confirmBulkRemove by remember { mutableStateOf(false) }
@@ -1750,41 +1751,49 @@ private fun ConsoleKadehScreen(
                             }
                         }
                         Spacer(Modifier.height(8.dp))
-                        OutlinedButton(onClick = onShareCatalog, modifier = Modifier.fillMaxWidth(), enabled = games.isNotEmpty()) {
-                            Icon(Icons.Default.Share, null)
-                            Spacer(Modifier.width(8.dp))
-                            Text("اشتراک‌گذاری فهرست بازی‌ها")
+                        OutlinedButton(
+                            onClick = { showLibraryTools = !showLibraryTools },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (showLibraryTools) "بستن ابزارهای کتابخانه ▲" else "ابزارهای بیشتر کتابخانه ▼")
                         }
-                        OutlinedButton(onClick = onExportCatalog, modifier = Modifier.fillMaxWidth(), enabled = games.isNotEmpty()) {
-                            Icon(Icons.Default.FileDownload, null)
-                            Spacer(Modifier.width(8.dp))
-                            Text("ذخیره فهرست به‌صورت CSV")
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = onExportBackup, modifier = Modifier.weight(1f), enabled = games.isNotEmpty()) {
+                        if (showLibraryTools) {
+                            OutlinedButton(onClick = onShareCatalog, modifier = Modifier.fillMaxWidth(), enabled = games.isNotEmpty()) {
+                                Icon(Icons.Default.Share, null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("اشتراک‌گذاری فهرست بازی‌ها")
+                            }
+                            OutlinedButton(onClick = onExportCatalog, modifier = Modifier.fillMaxWidth(), enabled = games.isNotEmpty()) {
                                 Icon(Icons.Default.FileDownload, null)
-                                Spacer(Modifier.width(6.dp))
-                                Text("پشتیبان JSON")
+                                Spacer(Modifier.width(8.dp))
+                                Text("ذخیره فهرست به‌صورت CSV")
                             }
-                            OutlinedButton(onClick = onImportBackup, modifier = Modifier.weight(1f)) {
-                                Icon(Icons.Default.FolderOpen, null)
-                                Spacer(Modifier.width(6.dp))
-                                Text("بازیابی پشتیبان")
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = onExportBackup, modifier = Modifier.weight(1f), enabled = games.isNotEmpty()) {
+                                    Icon(Icons.Default.FileDownload, null)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("پشتیبان JSON")
+                                }
+                                OutlinedButton(onClick = onImportBackup, modifier = Modifier.weight(1f)) {
+                                    Icon(Icons.Default.FolderOpen, null)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("بازیابی پشتیبان")
+                                }
                             }
-                        }
-                        Text("در ادغام، رکوردهای فعلی و تنظیمات شخصی آن‌ها حفظ می‌شوند و فقط بازی‌های جدید از پشتیبان اضافه می‌شوند. فایل‌های بازی و تصاویر کاور کپی نمی‌شوند؛ دسترسی پوشه‌ها ممکن است نیاز به انتخاب دوباره داشته باشد.",
-                            color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
-                        OutlinedButton(
-                            onClick = onLoadLibraryStats,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("آمار حجم و تعداد بازی‌ها")
-                        }
-                        OutlinedButton(
-                            onClick = { confirmCleanupCovers = true },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("پاکسازی کاورهای بلااستفاده")
+                            Text("در ادغام، رکوردهای فعلی و تنظیمات شخصی آن‌ها حفظ می‌شوند و فقط بازی‌های جدید از پشتیبان اضافه می‌شوند. فایل‌های بازی و تصاویر کاور کپی نمی‌شوند؛ دسترسی پوشه‌ها ممکن است نیاز به انتخاب دوباره داشته باشد.",
+                                color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                            OutlinedButton(
+                                onClick = onLoadLibraryStats,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("آمار حجم و تعداد بازی‌ها")
+                            }
+                            OutlinedButton(
+                                onClick = { confirmCleanupCovers = true },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("پاکسازی کاورهای بلااستفاده")
+                            }
                         }
                     }
                 }
