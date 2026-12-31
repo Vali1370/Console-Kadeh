@@ -1632,6 +1632,7 @@ private fun ConsoleKadehScreen(
     val drawerScope = rememberCoroutineScope()
     var showLibraryTools by remember { mutableStateOf(false) }
     var showMoreFilters by remember { mutableStateOf(false) }
+    var compactGrid by remember { mutableStateOf(false) }
     var selectionMode by remember { mutableStateOf(false) }
     var selectedGameUris by remember { mutableStateOf<Set<String>>(emptySet()) }
     var confirmBulkRemove by remember { mutableStateOf(false) }
@@ -2159,6 +2160,25 @@ private fun ConsoleKadehScreen(
                         label = { Text(if (favoritesFirst) "⭐ علاقه‌مندی‌ها در ابتدا" else "نمایش علاقه‌مندی‌ها در ابتدا") }
                     )
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("اندازه کاورها", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(
+                            selected = !compactGrid,
+                            onClick = { compactGrid = false },
+                            label = { Text("بزرگ") }
+                        )
+                        FilterChip(
+                            selected = compactGrid,
+                            onClick = { compactGrid = true },
+                            label = { Text("فشرده") }
+                        )
+                    }
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedButton(onClick = {
                         selectionMode = !selectionMode
@@ -2227,7 +2247,7 @@ private fun ConsoleKadehScreen(
                 if (scanning) LinearProgressIndicator(Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 155.dp),
+                    columns = GridCells.Adaptive(minSize = if (compactGrid) 112.dp else 155.dp),
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -2247,11 +2267,11 @@ private fun ConsoleKadehScreen(
                             colors = CardDefaults.cardColors(containerColor = Panel)
                         ) {
                             Column(
-                                modifier = Modifier.fillMaxWidth().padding(9.dp),
-                                verticalArrangement = Arrangement.spacedBy(7.dp)
+                                modifier = Modifier.fillMaxWidth().padding(if (compactGrid) 6.dp else 9.dp),
+                                verticalArrangement = Arrangement.spacedBy(if (compactGrid) 5.dp else 7.dp)
                             ) {
                                 Box(
-                                    modifier = Modifier.fillMaxWidth().aspectRatio(0.72f)
+                                    modifier = Modifier.fillMaxWidth().aspectRatio(if (compactGrid) 0.78f else 0.72f)
                                         .background(Color(0xFF202B45), RoundedCornerShape(12.dp)),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -2262,7 +2282,7 @@ private fun ConsoleKadehScreen(
                                             modifier = Modifier.fillMaxSize()
                                         )
                                     } else {
-                                        Icon(Icons.Default.Gamepad, contentDescription = null, tint = Accent, modifier = Modifier.size(42.dp))
+                                        Icon(Icons.Default.Gamepad, contentDescription = null, tint = Accent, modifier = Modifier.size(if (compactGrid) 32.dp else 42.dp))
                                     }
                                     if (selectionMode) {
                                         Checkbox(
@@ -2284,7 +2304,7 @@ private fun ConsoleKadehScreen(
                                     game.name,
                                     color = Color.White,
                                     fontWeight = FontWeight.Bold,
-                                    style = MaterialTheme.typography.titleSmall,
+                                    style = if (compactGrid) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleSmall,
                                     maxLines = 2,
                                     minLines = 2
                                 )
