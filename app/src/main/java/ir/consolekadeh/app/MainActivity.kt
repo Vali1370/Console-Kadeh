@@ -1703,14 +1703,27 @@ private fun ConsoleKadehScreen(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 18.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("انتخاب کنسول", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp))
-                        Text("برای نمایش بازی‌های هر کنسول، نام آن را انتخاب کن.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 12.dp))
+                        Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF202A45)), elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Surface(color = Accent.copy(alpha = 0.20f), shape = RoundedCornerShape(16.dp)) {
+                                    Icon(Icons.Default.Gamepad, contentDescription = null, tint = Color(0xFFB9A8FF), modifier = Modifier.padding(12.dp).size(30.dp))
+                                }
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("دنیای کنسول‌کده", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, color = Color.White)
+                                    Text("کتابخانه بازی‌ها بر اساس کنسول", color = Color(0xFFB9A8FF), style = MaterialTheme.typography.bodySmall)
+                                    Text(games.size.toString() + " بازی ثبت‌شده", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+                        Text("انتخاب کنسول", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                        Text("برای فیلتر کتابخانه، کنسول موردنظرت را انتخاب کن.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 12.dp))
                         Divider(color = Color(0xFF34415A))
                         NavigationDrawerItem(
-                            label = { Text("همه کنسول‌ها") },
+                            label = { Text("همه کنسول‌ها", fontWeight = if (selected == null) FontWeight.Bold else FontWeight.Medium) },
                             selected = selected == null,
                             onClick = { selected = null; drawerScope.launch { drawerState.close() } },
-                            badge = { Text(games.size.toString()) },
+                            leadingIcon = { Icon(Icons.Default.Gamepad, contentDescription = null, tint = if (selected == null) Color(0xFFB9A8FF) else Color.LightGray) },
+                            badge = { Surface(color = if (selected == null) Accent.copy(alpha = 0.28f) else Color(0xFF26334D), shape = RoundedCornerShape(10.dp)) { Text(games.size.toString(), modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp), color = Color.White, fontWeight = FontWeight.Bold) } },
                             colors = NavigationDrawerItemDefaults.colors(
                                 selectedContainerColor = Accent.copy(alpha = 0.22f),
                                 selectedTextColor = Color.White,
@@ -1719,10 +1732,11 @@ private fun ConsoleKadehScreen(
                         )
                         (listOf(ConsoleSystem.PS1, ConsoleSystem.PS2, ConsoleSystem.N64, ConsoleSystem.PSP, ConsoleSystem.GAMECUBE, ConsoleSystem.WII, ConsoleSystem.SWITCH, ConsoleSystem.UNKNOWN)).forEach { system ->
                             NavigationDrawerItem(
-                                label = { Text(system.title) },
+                                label = { Text(system.title, fontWeight = if (selected == system) FontWeight.Bold else FontWeight.Medium) },
                                 selected = selected == system,
                                 onClick = { selected = system; drawerScope.launch { drawerState.close() } },
-                                badge = { Text(games.count { it.system == system }.toString()) },
+                                leadingIcon = { Icon(Icons.Default.Gamepad, contentDescription = null, tint = if (selected == system) Color(0xFFB9A8FF) else Color.LightGray) },
+                                badge = { Surface(color = if (selected == system) Accent.copy(alpha = 0.28f) else Color(0xFF26334D), shape = RoundedCornerShape(10.dp)) { Text(games.count { it.system == system }.toString(), modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp), color = Color.White, fontWeight = FontWeight.Bold) } },
                                 colors = NavigationDrawerItemDefaults.colors(
                                     selectedContainerColor = Accent.copy(alpha = 0.22f),
                                     selectedTextColor = Color.White,
