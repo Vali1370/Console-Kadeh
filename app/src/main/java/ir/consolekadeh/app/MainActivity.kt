@@ -21,6 +21,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -2222,126 +2225,122 @@ private fun ConsoleKadehScreen(
                 }
                 if (scanning) LinearProgressIndicator(Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
-                LazyColumn(
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 155.dp),
+                    modifier = Modifier.fillMaxWidth().weight(1f),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(bottom = 24.dp)
                 ) {
                     items(visible, key = { it.uri }) { game ->
                         Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    if (selectionMode) {
-                                        selectedGameUris = if (game.uri in selectedGameUris) selectedGameUris - game.uri else selectedGameUris + game.uri
-                                    } else {
-                                        selectedGame = game
-                                    }
-                                },
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                if (selectionMode) {
+                                    selectedGameUris = if (game.uri in selectedGameUris) selectedGameUris - game.uri else selectedGameUris + game.uri
+                                } else {
+                                    selectedGame = game
+                                }
+                            },
                             shape = RoundedCornerShape(18.dp),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
                             colors = CardDefaults.cardColors(containerColor = Panel)
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(9.dp),
+                                verticalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
-                                if (selectionMode) {
-                                    Checkbox(
-                                        checked = game.uri in selectedGameUris,
-                                        onCheckedChange = { checked ->
-                                            selectedGameUris = if (checked) selectedGameUris + game.uri else selectedGameUris - game.uri
-                                        }
-                                    )
-                                }
                                 Box(
-                                    modifier = Modifier
-                                        .size(width = 76.dp, height = 100.dp)
+                                    modifier = Modifier.fillMaxWidth().aspectRatio(0.72f)
                                         .background(Color(0xFF202B45), RoundedCornerShape(12.dp)),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    if (game.coverUri != null) {
+                                    if (!game.coverUri.isNullOrBlank()) {
                                         AsyncImage(
                                             model = game.coverUri,
                                             contentDescription = "کاور ${game.name}",
                                             modifier = Modifier.fillMaxSize()
                                         )
                                     } else {
-                                        Icon(Icons.Default.Gamepad, contentDescription = null, tint = Accent, modifier = Modifier.size(38.dp))
+                                        Icon(Icons.Default.Gamepad, contentDescription = null, tint = Accent, modifier = Modifier.size(42.dp))
                                     }
-                                }
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    Text(
-                                        game.name,
-                                        fontWeight = FontWeight.Bold,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        maxLines = 2
-                                    )
-                                    Text(
-                                        game.system.title + "  •  " + game.extension +
-                                            if (game.discUris.size > 1) "  •  ${game.discUris.size} دیسک" else "",
-                                        color = Color.LightGray,
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                    if (game.rating > 0) {
-                                        Text("★".repeat(game.rating), color = Color(0xFFFFD166), style = MaterialTheme.typography.bodySmall)
-                                    }
-                                    if (game.status != "NONE") {
-                                        Text(
-                                            statuses.firstOrNull { it.first == game.status }?.second ?: "نامشخص",
-                                            color = Color(0xFFB9A8FF),
-                                            style = MaterialTheme.typography.labelSmall
+                                    if (selectionMode) {
+                                        Checkbox(
+                                            checked = game.uri in selectedGameUris,
+                                            onCheckedChange = { checked ->
+                                                selectedGameUris = if (checked) selectedGameUris + game.uri else selectedGameUris - game.uri
+                                            },
+                                            modifier = Modifier.align(Alignment.TopStart)
                                         )
                                     }
-                                    if (game.notes.isNotBlank()) {
-                                        Text(
-                                            game.notes.replace("\\n", " "),
-                                            color = Color.LightGray,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            maxLines = 1
-                                        )
+                                    IconButton(
+                                        onClick = { onToggleFavorite(game.uri, !game.favorite) },
+                                        modifier = Modifier.align(Alignment.TopEnd)
+                                    ) {
+                                        Text(if (game.favorite) "⭐" else "☆", style = MaterialTheme.typography.titleLarge)
                                     }
                                 }
-                                IconButton(onClick = { onToggleFavorite(game.uri, !game.favorite) }) {
-                                    Text(if (game.favorite) "⭐" else "☆", style = MaterialTheme.typography.titleLarge)
+                                Text(
+                                    game.name,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    maxLines = 2,
+                                    minLines = 2
+                                )
+                                Text(
+                                    game.system.title + " • " + game.extension +
+                                        if (game.discUris.size > 1) " • ${game.discUris.size} دیسک" else "",
+                                    color = Color.LightGray,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1
+                                )
+                                if (game.rating > 0) {
+                                    Text("★".repeat(game.rating), color = Color(0xFFFFD166), style = MaterialTheme.typography.labelSmall)
+                                }
+                                if (game.status != "NONE") {
+                                    Text(
+                                        statuses.firstOrNull { it.first == game.status }?.second ?: "نامشخص",
+                                        color = Color(0xFFB9A8FF),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1
+                                    )
                                 }
                             }
                         }
                     }
-                    if (visible.isEmpty() && !scanning) item {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(20.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Icon(
-                                if (games.isEmpty()) Icons.Default.FolderOpen else Icons.Default.Search,
-                                contentDescription = null,
-                                tint = Accent,
-                                modifier = Modifier.size(42.dp)
-                            )
-                            if (games.isEmpty()) {
-                                Text("کتابخانه هنوز خالی است", fontWeight = FontWeight.Bold)
-                                Text(
-                                    "برای شروع، پوشه‌ای را انتخاب کن که فایل‌های بازی در آن قرار دارند.",
-                                    color = Color.LightGray
+                    if (visible.isEmpty() && !scanning) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(20.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    if (games.isEmpty()) Icons.Default.FolderOpen else Icons.Default.Search,
+                                    contentDescription = null,
+                                    tint = Accent,
+                                    modifier = Modifier.size(42.dp)
                                 )
-                                Button(onClick = onPick) {
-                                    Icon(Icons.Default.FolderOpen, contentDescription = null)
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("انتخاب پوشه بازی‌ها")
-                                }
-                            } else {
-                                Text("بازی‌ای با این مشخصات پیدا نشد", fontWeight = FontWeight.Bold)
-                                Text(
-                                    "عبارت جستجو یا فیلتر کنسول را تغییر بده، یا همه فیلترها را پاک کن.",
-                                    color = Color.LightGray
-                                )
-                                OutlinedButton(onClick = { query = ""; selected = null }) {
-                                    Text("پاک کردن جستجو و فیلتر")
+                                if (games.isEmpty()) {
+                                    Text("کتابخانه هنوز خالی است", fontWeight = FontWeight.Bold)
+                                    Text(
+                                        "برای شروع، پوشه‌ای را انتخاب کن که فایل‌های بازی در آن قرار دارند.",
+                                        color = Color.LightGray
+                                    )
+                                    Button(onClick = onPick) {
+                                        Icon(Icons.Default.FolderOpen, contentDescription = null)
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("انتخاب پوشه بازی‌ها")
+                                    }
+                                } else {
+                                    Text("بازی‌ای با این مشخصات پیدا نشد", fontWeight = FontWeight.Bold)
+                                    Text(
+                                        "عبارت جستجو یا فیلتر کنسول را تغییر بده، یا همه فیلترها را پاک کن.",
+                                        color = Color.LightGray
+                                    )
+                                    OutlinedButton(onClick = { query = ""; selected = null }) {
+                                        Text("پاک کردن جستجو و فیلتر")
+                                    }
                                 }
                             }
                         }
