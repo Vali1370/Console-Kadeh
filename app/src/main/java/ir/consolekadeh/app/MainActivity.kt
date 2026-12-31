@@ -57,6 +57,7 @@ class MainActivity : ComponentActivity() {
     private var zeroByteFileUris by mutableStateOf<Set<String>>(emptySet())
     private var unreadableFileUris by mutableStateOf<Set<String>>(emptySet())
     private var healthFileLabels by mutableStateOf<Map<String, String>>(emptyMap())
+    private var cueTrackUrisByCueUri by mutableStateOf<Map<String, List<Pair<String, String>>>>(emptyMap())
     private var exactDuplicateReport by mutableStateOf<ExactDuplicateReport?>(null)
     private var exactDuplicateProgress by mutableStateOf<String?>(null)
     private var exactDuplicateScanJob: Job? = null
@@ -1220,7 +1221,7 @@ class MainActivity : ComponentActivity() {
     private fun findExactDuplicateFiles() {
         if (exactDuplicateScanJob?.isActive == true) return
         exactDuplicateReport = null
-        val snapshot = ExactDuplicateDetector.filesToFingerprint(scanned.toList())
+        val snapshot = ExactDuplicateDetector.filesToFingerprint(scanned.toList(), cueTrackUrisByCueUri)
         if (snapshot.size < 2) {
             Toast.makeText(this, "برای مقایسه، حداقل دو فایل لازم است.", Toast.LENGTH_SHORT).show()
             return
@@ -1361,6 +1362,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch(Dispatchers.IO) {
             val found = mutableListOf<DetectedGame>()
             val cueParentByUri = mutableMapOf<String, String>()
+            val foundCueTrackUrisByCueUri = mutableMapOf<String, List<Pair<String, String>>>()
             fun readCueReferences(cue: DocumentFile): Set<String> {
                 check(cue.exists() && cue.isFile && cue.canRead()) {
                     "A CUE sheet is unavailable or unreadable"
@@ -1419,10 +1421,17 @@ class MainActivity : ComponentActivity() {
                 val children = dir.listFiles().map { child ->
                     ScannedChild(child, child.name, child.isDirectory, child.isFile)
                 }
-                val referencedCueFileNames = children
+                val cueReferencesByUri = children
                     .filter { it.isFile && it.name?.substringAfterLast('.', "")?.equals("cue", true) == true }
-                    .flatMap { readCueReferences(it.document) }
-                    .toSet()
+                    .associate { child ->
+                        child.document.uri.toString() to readCueReferences(child.document)
+                    }
+                val referencedCueFileNames = cueReferencesByUri.values.flatten().toSet()
+                cueReferencesByUri.forEach { (cueUri, referencedNames) ->
+                    foundCueTrackUrisByCueUri[cueUri] = children
+                        .filter { it.isFile && it.name in referencedNames }
+                        .mapNotNull { sibling -> sibling.name?.let { it to sibling.document.uri.toString() } }
+                }
 
                 children.forEach { child ->
                     val file = child.document
@@ -1497,6 +1506,7 @@ class MainActivity : ComponentActivity() {
                     zeroByteFileUris = zeroByteUris
                     unreadableFileUris = unreadableUris
                     healthFileLabels = healthLabels.toMap()
+                    cueTrackUrisByCueUri = foundCueTrackUrisByCueUri.toMap()
                     scanning = false
                     val scanWarnings = buildList {
                         if (possibleDuplicateCount > 0) {
