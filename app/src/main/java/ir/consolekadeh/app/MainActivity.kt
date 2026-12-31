@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
@@ -1632,7 +1633,9 @@ private fun ConsoleKadehScreen(
     val drawerScope = rememberCoroutineScope()
     var showLibraryTools by remember { mutableStateOf(false) }
     var showMoreFilters by remember { mutableStateOf(false) }
-    var compactGrid by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val uiPreferences = remember(context) { context.getSharedPreferences("console_kadeh_settings", android.content.Context.MODE_PRIVATE) }
+    var compactGrid by remember { mutableStateOf(uiPreferences.getBoolean("compact_cover_grid", false)) }
     var selectionMode by remember { mutableStateOf(false) }
     var selectedGameUris by remember { mutableStateOf<Set<String>>(emptySet()) }
     var confirmBulkRemove by remember { mutableStateOf(false) }
@@ -2169,12 +2172,12 @@ private fun ConsoleKadehScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FilterChip(
                             selected = !compactGrid,
-                            onClick = { compactGrid = false },
+                            onClick = { compactGrid = false; uiPreferences.edit().putBoolean("compact_cover_grid", false).apply() },
                             label = { Text("بزرگ") }
                         )
                         FilterChip(
                             selected = compactGrid,
-                            onClick = { compactGrid = true },
+                            onClick = { compactGrid = true; uiPreferences.edit().putBoolean("compact_cover_grid", true).apply() },
                             label = { Text("فشرده") }
                         )
                     }
