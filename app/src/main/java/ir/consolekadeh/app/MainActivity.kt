@@ -1625,6 +1625,7 @@ private fun ConsoleKadehScreen(
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val drawerScope = rememberCoroutineScope()
     var showLibraryTools by remember { mutableStateOf(false) }
+    var showMoreFilters by remember { mutableStateOf(false) }
     var selectionMode by remember { mutableStateOf(false) }
     var selectedGameUris by remember { mutableStateOf<Set<String>>(emptySet()) }
     var confirmBulkRemove by remember { mutableStateOf(false) }
@@ -1871,20 +1872,33 @@ private fun ConsoleKadehScreen(
                         }
                     }
                 }
-                val collections = games.map { it.collection }.filter { it.isNotBlank() }.distinct().sorted()
-                if (collections.isNotEmpty()) {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        item { FilterChip(selected = selectedCollection == null, onClick = { selectedCollection = null }, label = { Text("همه مجموعه‌ها") }) }
-                        items(collections) { name ->
-                            FilterChip(selected = selectedCollection == name, onClick = { selectedCollection = if (selectedCollection == name) null else name }, label = { Text(name + " (" + games.count { it.collection == name } + ")") }) 
+                OutlinedButton(
+                    onClick = { showMoreFilters = !showMoreFilters },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        if (showMoreFilters) "بستن فیلترهای بیشتر ▲"
+                        else "فیلترهای بیشتر و مجموعه‌ها ▼" +
+                            if (selectedCollection != null || selectedStatus != null) "  •  فیلتر فعال" else ""
+                    )
+                }
+                if (showMoreFilters) {
+                    val collections = games.map { it.collection }.filter { it.isNotBlank() }.distinct().sorted()
+                    if (collections.isNotEmpty()) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            item { FilterChip(selected = selectedCollection == null, onClick = { selectedCollection = null }, label = { Text("همه مجموعه‌ها") }) }
+                            items(collections) { name ->
+                                FilterChip(selected = selectedCollection == name, onClick = { selectedCollection = if (selectedCollection == name) null else name }, label = { Text(name + " (" + games.count { it.collection == name } + ")") }) 
+                            }
                         }
                     }
-                }
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    item { FilterChip(selected = selectedStatus == null, onClick = { selectedStatus = null }, label = { Text("همه وضعیت‌ها") }) }
-                    items(statuses) { (key, label) ->
-                        FilterChip(selected = selectedStatus == key, onClick = { selectedStatus = if (selectedStatus == key) null else key }, label = { Text("$label (${games.count { it.status == key }})") })
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        item { FilterChip(selected = selectedStatus == null, onClick = { selectedStatus = null }, label = { Text("همه وضعیت‌ها") }) }
+                        items(statuses) { (key, label) ->
+                            FilterChip(selected = selectedStatus == key, onClick = { selectedStatus = if (selectedStatus == key) null else key }, label = { Text("$label (${games.count { it.status == key }})") })
+                        }
                     }
+    
                 }
                 val possibleDuplicates = remember(games) { DuplicateGameDetector.findPossibleDuplicates(games) }
                 val gamesWithoutCover = remember(games) { games.filter { it.coverUri.isNullOrBlank() } }
