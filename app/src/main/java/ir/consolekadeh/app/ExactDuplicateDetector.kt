@@ -29,6 +29,7 @@ object ExactDuplicateDetector {
                     val discLabel = if (game.discUris.size > 1) " — دیسک ${index + 1}" else ""
                     game.copy(
                         name = "${game.name}${discLabel} — فایل وابسته به CUE: $fileName",
+                        extension = fileName.substringAfterLast('.', missingDelimiterValue = game.extension).uppercase(),
                         uri = fileUri,
                         discUris = listOf(fileUri)
                     )
