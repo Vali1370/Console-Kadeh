@@ -1639,6 +1639,7 @@ private fun ConsoleKadehScreen(
     var listLayout by remember { mutableStateOf(uiPreferences.getBoolean("list_layout", false)) }
     var selectionMode by remember { mutableStateOf(false) }
     var selectedGameUris by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var bottomDestination by remember { mutableIntStateOf(0) }
     var confirmBulkRemove by remember { mutableStateOf(false) }
     var showBulkSystemPicker by remember { mutableStateOf(false) }
     var showBulkPrefixDialog by remember { mutableStateOf(false) }
@@ -1731,43 +1732,71 @@ private fun ConsoleKadehScreen(
                 }
             }
         ) {
-        Scaffold(containerColor = Bg) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).padding(18.dp)) {
+        Scaffold(
+            containerColor = Bg,
+            bottomBar = {
+                NavigationBar(containerColor = Panel, contentColor = Color.White) {
+                    NavigationBarItem(selected = bottomDestination == 0, onClick = {
+                        bottomDestination = 0
+                        favoritesOnly = false
+                        selectedStatus = null
+                        selectedCollection = null
+                    }, icon = { Text("⌂", style = MaterialTheme.typography.titleLarge, color = Accent) }, label = { Text("خانه") })
+                    NavigationBarItem(selected = bottomDestination == 1, onClick = {
+                        bottomDestination = 1
+                        favoritesOnly = !favoritesOnly
+                    }, icon = { Text("♥", style = MaterialTheme.typography.titleLarge) }, label = { Text("علاقه‌مندی‌ها") })
+                    NavigationBarItem(selected = bottomDestination == 2, onClick = {
+                        bottomDestination = 2
+                        sortMode = 6
+                        sortDescending = true
+                    }, icon = { Text("◷", style = MaterialTheme.typography.titleLarge) }, label = { Text("تاریخچه") })
+                    NavigationBarItem(selected = bottomDestination == 3, onClick = {
+                        bottomDestination = 3
+                        showLibraryTools = !showLibraryTools
+                    }, icon = { Text("▦", style = MaterialTheme.typography.titleLarge) }, label = { Text("بیشتر") })
+                }
+            }
+        ) { padding ->
+            Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 14.dp, vertical = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { drawerScope.launch { drawerState.open() } }) {
-                        Icon(Icons.Default.Menu, contentDescription = "باز کردن فهرست کنسول‌ها", tint = Accent)
+                        Icon(Icons.Default.Menu, contentDescription = "باز کردن فهرست کنسول‌ها", tint = Accent, modifier = Modifier.size(30.dp))
                     }
-                    Icon(Icons.Default.Gamepad, null, tint = Accent, modifier = Modifier.size(30.dp))
-                    Spacer(Modifier.width(8.dp))
+                    Icon(Icons.Default.Gamepad, null, tint = Accent, modifier = Modifier.size(34.dp))
+                    Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("کنسول کده", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
-                        Text(selected?.title ?: "همه کنسول‌ها", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                        Text("کنسول‌کده", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = Color.White)
+                        Text(selected?.title ?: "دنیای بازی‌های کنسولی", color = Color(0xFFB9A8FF), style = MaterialTheme.typography.bodySmall)
+                    }
+                    Surface(color = Accent.copy(alpha = 0.16f), shape = RoundedCornerShape(14.dp)) {
+                        Text(" ${games.size} بازی ", modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp), color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
-                Spacer(Modifier.height(20.dp))
-                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text("کتابخانه بازی‌ها", style = MaterialTheme.typography.titleMedium)
-                        Text("${games.size} بازی شناسایی‌شده", color = Accent, style = MaterialTheme.typography.headlineMedium)
-                        Text(folder, color = Color.LightGray, style = MaterialTheme.typography.bodySmall, maxLines = 1)
-                        Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(12.dp))
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF34415A))) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.weight(1f)) {
+                                Text("کتابخانه بازی‌ها", style = MaterialTheme.typography.titleMedium, color = Color.White, fontWeight = FontWeight.Bold)
+                                Text(folder, color = Color.LightGray, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                            }
+                            Icon(Icons.Default.Gamepad, null, tint = Accent, modifier = Modifier.size(30.dp))
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = onPick, modifier = Modifier.weight(1f)) {
+                            Button(onClick = onPick, modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp)) {
                                 Icon(Icons.Default.FolderOpen, null)
                                 Spacer(Modifier.width(6.dp))
                                 Text("انتخاب پوشه")
                             }
-                            OutlinedButton(onClick = onRescan, modifier = Modifier.weight(1f), enabled = !scanning) {
+                            OutlinedButton(onClick = onRescan, modifier = Modifier.weight(1f), enabled = !scanning, shape = RoundedCornerShape(13.dp)) {
                                 Icon(Icons.Default.Search, null)
                                 Spacer(Modifier.width(6.dp))
                                 Text("اسکن مجدد")
                             }
                         }
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedButton(
-                            onClick = { showLibraryTools = !showLibraryTools },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
+                        OutlinedButton(onClick = { showLibraryTools = !showLibraryTools }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(13.dp)) {
                             Text(if (showLibraryTools) "بستن ابزارهای کتابخانه ▲" else "ابزارهای بیشتر کتابخانه ▼")
                         }
                         if (showLibraryTools) {
@@ -1813,14 +1842,15 @@ private fun ConsoleKadehScreen(
                 Spacer(Modifier.height(14.dp))
                 OutlinedTextField(
                     value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("جستجوی نام، فرمت، کنسول یا یادداشت") },
-                    leadingIcon = { Icon(Icons.Default.Search, null) },
-                    trailingIcon = {
-                        if (query.isNotEmpty()) {
-                            TextButton(onClick = { query = "" }) { Text("پاک‌کردن") }
-                        }
-                    },
-                    singleLine = true
+                    placeholder = { Text("جستجوی بازی‌ها", color = Color(0xFFB9A8FF)) },
+                    leadingIcon = { Icon(Icons.Default.Search, null, tint = Accent) },
+                    trailingIcon = { if (query.isNotEmpty()) TextButton(onClick = { query = "" }) { Text("پاک‌کردن") } },
+                    singleLine = true,
+                    shape = RoundedCornerShape(18.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = Panel, unfocusedContainerColor = Panel,
+                        focusedBorderColor = Accent, unfocusedBorderColor = Color(0xFF34415A), cursorColor = Accent
+                    )
                 )
                 Spacer(Modifier.height(12.dp))
                 Row(
