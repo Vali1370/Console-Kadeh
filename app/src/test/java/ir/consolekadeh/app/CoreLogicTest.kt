@@ -262,6 +262,31 @@ class CoreLogicTest {
     }
 
     @Test
+    fun exactDuplicateCandidatesIncludeCueTrackFilesAndDeduplicateSharedTracks() {
+        val game = DetectedGame(
+            "Saga", ConsoleSystem.PS1, "CUE", "cue-1",
+            discUris = listOf("cue-1", "cue-2")
+        )
+        val cueTracks = mapOf(
+            "cue-1" to listOf("track-a.bin" to "track-a-uri"),
+            "cue-2" to listOf(
+                "track-a.bin" to "track-a-uri",
+                "track-b.wav" to "track-b-uri"
+            )
+        )
+
+        val candidates = ExactDuplicateDetector.filesToFingerprint(listOf(game), cueTracks)
+
+        assertEquals(
+            listOf("cue-1", "cue-2", "track-a-uri", "track-b-uri"),
+            candidates.map { it.uri }
+        )
+        assertTrue(candidates.all { it.discUris == listOf(it.uri) })
+        assertTrue(candidates.any { it.name.contains("track-a.bin") })
+        assertTrue(candidates.any { it.name.contains("track-b.wav") })
+    }
+
+    @Test
     fun fingerprintsMatchOnlyIdenticalFileBytes() = kotlinx.coroutines.runBlocking {
         val first = FileFingerprint.fromStream(java.io.ByteArrayInputStream("same game data".toByteArray()))
         val identical = FileFingerprint.fromStream(java.io.ByteArrayInputStream("same game data".toByteArray()))
