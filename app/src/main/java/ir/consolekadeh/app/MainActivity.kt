@@ -2676,6 +2676,8 @@ private fun ConsoleKadehScreen(
                         item { Text("زمان بازی: ${game.playTimeMinutes / 60} ساعت و ${game.playTimeMinutes % 60} دقیقه", color = Color.LightGray) }
                         item { Text("آخرین اجرا: " + (game.lastPlayedAt?.let { android.text.format.DateFormat.format("yyyy/MM/dd HH:mm", java.util.Date(it)).toString() } ?: "ثبت نشده"), color = Color.LightGray, style = MaterialTheme.typography.bodySmall) }
                         item { Text("مدیریت بازی", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold) }
+                        item {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         discSetIssues.firstOrNull { it.title.equals(game.name, ignoreCase = true) }?.let { issue ->
                             Card(
                                 colors = CardDefaults.cardColors(containerColor = Color(0xFF3A2B1D)),
@@ -2773,6 +2775,8 @@ private fun ConsoleKadehScreen(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(if (game.discUris.size > 1) "اجرای دیسک ${index + 1}" else "باز کردن با شبیه‌ساز")
+                            }
+                        }
                             }
                         }
                     }
