@@ -1757,20 +1757,20 @@ private fun ConsoleKadehScreen(
                         favoritesOnly = false
                         selectedStatus = null
                         selectedCollection = null
-                    }, icon = { Text("⌂", style = MaterialTheme.typography.titleLarge, color = Accent) }, label = { Text("خانه") })
+                    }, icon = { Icon(Icons.Default.Home, contentDescription = null) }, label = { Text("خانه") })
                     NavigationBarItem(selected = bottomDestination == 1, onClick = {
                         bottomDestination = 1
                         favoritesOnly = !favoritesOnly
-                    }, icon = { Text("♥", style = MaterialTheme.typography.titleLarge) }, label = { Text("علاقه‌مندی‌ها") })
+                    }, icon = { Icon(Icons.Default.Favorite, contentDescription = null) }, label = { Text("علاقه‌مندی‌ها") })
                     NavigationBarItem(selected = bottomDestination == 2, onClick = {
                         bottomDestination = 2
                         sortMode = 6
                         sortDescending = true
-                    }, icon = { Text("◷", style = MaterialTheme.typography.titleLarge) }, label = { Text("تاریخچه") })
+                    }, icon = { Icon(Icons.Default.History, contentDescription = null) }, label = { Text("تاریخچه") })
                     NavigationBarItem(selected = bottomDestination == 3, onClick = {
                         bottomDestination = 3
                         showLibraryTools = !showLibraryTools
-                    }, icon = { Text("▦", style = MaterialTheme.typography.titleLarge) }, label = { Text("بیشتر") })
+                    }, icon = { Icon(Icons.Default.Apps, contentDescription = null) }, label = { Text("بیشتر") })
                 }
             }
         ) { padding ->
