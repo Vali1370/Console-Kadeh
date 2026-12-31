@@ -2527,6 +2527,7 @@ private fun ConsoleKadehScreen(
         }
         }
         }
+        }
         if (showBulkPrefixDialog) {
             AlertDialog(
                 onDismissRequest = { showBulkPrefixDialog = false },
