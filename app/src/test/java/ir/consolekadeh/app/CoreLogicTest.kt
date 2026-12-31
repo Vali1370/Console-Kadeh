@@ -256,7 +256,7 @@ class CoreLogicTest {
         val candidates = ExactDuplicateDetector.filesToFingerprint(listOf(multiDisc, singleDisc))
 
         assertEquals(listOf("disc-1", "disc-2", "disc-3"), candidates.map { it.uri })
-        assertEquals(listOf("Adventure — דיסک 1", "Adventure — דיסک 2", "Adventure — דיסک 3"),
+        assertEquals(listOf("Adventure — دیسک 1", "Adventure — دیسک 2", "Adventure — دیسک 3"),
             candidates.take(3).map { it.name })
         assertTrue(candidates.all { it.discUris == listOf(it.uri) })
     }
