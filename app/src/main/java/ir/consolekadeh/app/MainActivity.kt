@@ -1220,7 +1220,7 @@ class MainActivity : ComponentActivity() {
     private fun findExactDuplicateFiles() {
         if (exactDuplicateScanJob?.isActive == true) return
         exactDuplicateReport = null
-        val snapshot = scanned.toList()
+        val snapshot = ExactDuplicateDetector.filesToFingerprint(scanned.toList())
         if (snapshot.size < 2) {
             Toast.makeText(this, "برای مقایسه، حداقل دو فایل لازم است.", Toast.LENGTH_SHORT).show()
             return
