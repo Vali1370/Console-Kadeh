@@ -1636,6 +1636,7 @@ private fun ConsoleKadehScreen(
     val context = LocalContext.current
     val uiPreferences = remember(context) { context.getSharedPreferences("console_kadeh_settings", android.content.Context.MODE_PRIVATE) }
     var compactGrid by remember { mutableStateOf(uiPreferences.getBoolean("compact_cover_grid", false)) }
+    var listLayout by remember { mutableStateOf(uiPreferences.getBoolean("list_layout", false)) }
     var selectionMode by remember { mutableStateOf(false) }
     var selectedGameUris by remember { mutableStateOf<Set<String>>(emptySet()) }
     var confirmBulkRemove by remember { mutableStateOf(false) }
@@ -2168,18 +2169,39 @@ private fun ConsoleKadehScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("اندازه کاورها", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                    Text("نحوه نمایش", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FilterChip(
-                            selected = !compactGrid,
-                            onClick = { compactGrid = false; uiPreferences.edit().putBoolean("compact_cover_grid", false).apply() },
-                            label = { Text("بزرگ") }
+                            selected = !listLayout,
+                            onClick = { listLayout = false; uiPreferences.edit().putBoolean("list_layout", false).apply() },
+                            label = { Text("شبکه‌ای") }
                         )
                         FilterChip(
-                            selected = compactGrid,
-                            onClick = { compactGrid = true; uiPreferences.edit().putBoolean("compact_cover_grid", true).apply() },
-                            label = { Text("فشرده") }
+                            selected = listLayout,
+                            onClick = { listLayout = true; uiPreferences.edit().putBoolean("list_layout", true).apply() },
+                            label = { Text("فهرستی") }
                         )
+                    }
+                }
+                if (!listLayout) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("اندازه کاورها", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            FilterChip(
+                                selected = !compactGrid,
+                                onClick = { compactGrid = false; uiPreferences.edit().putBoolean("compact_cover_grid", false).apply() },
+                                label = { Text("بزرگ") }
+                            )
+                            FilterChip(
+                                selected = compactGrid,
+                                onClick = { compactGrid = true; uiPreferences.edit().putBoolean("compact_cover_grid", true).apply() },
+                                label = { Text("فشرده") }
+                            )
+                        }
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -2249,6 +2271,107 @@ private fun ConsoleKadehScreen(
                 }
                 if (scanning) LinearProgressIndicator(Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
+                if (listLayout) {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(bottom = 24.dp)
+                    ) {
+                        items(visible, key = { it.uri }) { game ->
+                            Card(
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    if (selectionMode) {
+                                        selectedGameUris = if (game.uri in selectedGameUris) selectedGameUris - game.uri else selectedGameUris + game.uri
+                                    } else {
+                                        selectedGame = game
+                                    }
+                                },
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(containerColor = Panel)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier.size(width = 88.dp, height = 116.dp)
+                                            .background(Color(0xFF202B45), RoundedCornerShape(10.dp)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (!game.coverUri.isNullOrBlank()) {
+                                            AsyncImage(
+                                                model = game.coverUri,
+                                                contentDescription = "کاور ${game.name}",
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        } else {
+                                            Icon(Icons.Default.Gamepad, contentDescription = null, tint = Accent, modifier = Modifier.size(34.dp))
+                                        }
+                                        if (selectionMode) {
+                                            Checkbox(
+                                                checked = game.uri in selectedGameUris,
+                                                onCheckedChange = { checked ->
+                                                    selectedGameUris = if (checked) selectedGameUris + game.uri else selectedGameUris - game.uri
+                                                },
+                                                modifier = Modifier.align(Alignment.TopStart)
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = { onToggleFavorite(game.uri, !game.favorite) },
+                                            modifier = Modifier.align(Alignment.TopEnd)
+                                        ) {
+                                            Text(if (game.favorite) "⭐" else "☆")
+                                        }
+                                    }
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Text(game.name, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall, maxLines = 2)
+                                        Text(
+                                            game.system.title + " • " + game.extension +
+                                                if (game.discUris.size > 1) " • ${game.discUris.size} دیسک" else "",
+                                            color = Color.LightGray,
+                                            style = MaterialTheme.typography.labelSmall
+                                        )
+                                        if (game.rating > 0) {
+                                            Text("★".repeat(game.rating), color = Color(0xFFFFD166), style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        if (game.status != "NONE") {
+                                            Text(
+                                                statuses.firstOrNull { it.first == game.status }?.second ?: "نامشخص",
+                                                color = Color(0xFFB9A8FF),
+                                                style = MaterialTheme.typography.labelSmall
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if (visible.isEmpty() && !scanning) {
+                            item {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(20.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(if (games.isEmpty()) Icons.Default.FolderOpen else Icons.Default.Search, contentDescription = null, tint = Accent, modifier = Modifier.size(42.dp))
+                                    Text(if (games.isEmpty()) "کتابخانه هنوز خالی است" else "بازی‌ای با این مشخصات پیدا نشد", fontWeight = FontWeight.Bold)
+                                    if (games.isEmpty()) {
+                                        Button(onClick = onPick) {
+                                            Icon(Icons.Default.FolderOpen, contentDescription = null)
+                                            Spacer(Modifier.width(6.dp))
+                                            Text("انتخاب پوشه بازی‌ها")
+                                        }
+                                    } else {
+                                        OutlinedButton(onClick = { query = ""; selected = null }) { Text("پاک کردن جستجو و فیلتر") }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = if (compactGrid) 112.dp else 155.dp),
                     modifier = Modifier.fillMaxWidth().weight(1f),
