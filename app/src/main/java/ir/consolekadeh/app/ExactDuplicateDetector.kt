@@ -14,6 +14,30 @@ object ExactDuplicateDetector {
             }
         }.distinctBy { it.uri }
 
+    /**
+     * Adds sibling files referenced by CUE sheets to the hash candidates.
+     * Shared tracks are fingerprinted only once even when several CUE sheets reference them.
+     */
+    fun filesToFingerprint(
+        games: List<DetectedGame>,
+        cueTrackUrisByCueUri: Map<String, List<Pair<String, String>>>
+    ): List<DetectedGame> {
+        val discCandidates = filesToFingerprint(games)
+        val cueTrackCandidates = games.flatMap { game ->
+            game.discUris.distinct().flatMapIndexed { index, cueUri ->
+                cueTrackUrisByCueUri[cueUri].orEmpty().map { (fileName, fileUri) ->
+                    val discLabel = if (game.discUris.size > 1) " — دیسک ${index + 1}" else ""
+                    game.copy(
+                        name = "${game.name}${discLabel} — فایل وابسته به CUE: $fileName",
+                        uri = fileUri,
+                        discUris = listOf(fileUri)
+                    )
+                }
+            }
+        }
+        return (discCandidates + cueTrackCandidates).distinctBy { it.uri }
+    }
+
     fun findGroups(
         fingerprints: List<Pair<DetectedGame, FileFingerprint>>
     ): List<List<Pair<DetectedGame, FileFingerprint>>> =
