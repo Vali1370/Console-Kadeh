@@ -2624,13 +2624,58 @@ private fun ConsoleKadehScreen(
         selectedGame?.let { game ->
             AlertDialog(
                 onDismissRequest = { selectedGame = null },
-                title = { Text(game.name) },
+                title = {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(game.name, maxLines = 2, style = MaterialTheme.typography.titleLarge)
+                        Text(game.system.title + " • " + game.extension, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                    }
+                },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (game.coverUri != null) {
-                            AsyncImage(model = game.coverUri, contentDescription = "کاور ${game.name}", modifier = Modifier.fillMaxWidth().height(170.dp))
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(bottom = 8.dp)
+                    ) {
+                        item {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFF202B45))
+                            ) {
+                                if (game.coverUri != null) {
+                                    AsyncImage(
+                                        model = game.coverUri,
+                                        contentDescription = "کاور ${game.name}",
+                                        modifier = Modifier.fillMaxWidth().height(210.dp)
+                                    )
+                                } else {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth().height(130.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Icon(Icons.Default.Gamepad, contentDescription = null, tint = Accent, modifier = Modifier.size(44.dp))
+                                        Text("تصویر کاور ثبت نشده", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
                         }
-                        Text(game.system.title + " • " + game.extension)
+                        item {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                AssistChip(onClick = { onToggleFavorite(game.uri, !game.favorite); selectedGame = game.copy(favorite = !game.favorite) }, label = { Text(if (game.favorite) "⭐ محبوب" else "☆ افزودن به محبوب‌ها") })
+                                AssistChip(onClick = { editedStatus = game.status; statusGame = game }, label = { Text(statuses.firstOrNull { it.first == game.status }?.second ?: "بدون وضعیت") })
+                            }
+                        }
+                        item { Text(game.system.title + " • " + game.extension, color = Accent, fontWeight = FontWeight.SemiBold) }
+                        item { Text("اطلاعات و عملیات", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold) }
+                        item { Text("این بازی ${game.discUris.size} دیسک دارد.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall) }
+                        item { Text("امتیاز شخصی: " + if (game.rating == 0) "ثبت نشده" else "${game.rating} از ۵", color = Color(0xFFFFD166)) }
+                        item { Text("زمان بازی: ${game.playTimeMinutes / 60} ساعت و ${game.playTimeMinutes % 60} دقیقه", color = Color.LightGray) }
+                        item { Text("آخرین اجرا: " + (game.lastPlayedAt?.let { android.text.format.DateFormat.format("yyyy/MM/dd HH:mm", java.util.Date(it)).toString() } ?: "ثبت نشده"), color = Color.LightGray, style = MaterialTheme.typography.bodySmall) }
+                        item { Text("مدیریت بازی", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold) }
                         discSetIssues.firstOrNull { it.title.equals(game.name, ignoreCase = true) }?.let { issue ->
                             Card(
                                 colors = CardDefaults.cardColors(containerColor = Color(0xFF3A2B1D)),
@@ -2648,12 +2693,6 @@ private fun ConsoleKadehScreen(
                                     Text("این فقط هشدار بر اساس نام فایل‌هاست؛ محتویات دیسک‌ها بررسی نشده است.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
                                 }
                             }
-                        }
-                        OutlinedButton(
-                            onClick = { onToggleFavorite(game.uri, !game.favorite); selectedGame = game.copy(favorite = !game.favorite) },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(if (game.favorite) "⭐ حذف از علاقه‌مندی‌ها" else "☆ افزودن به علاقه‌مندی‌ها")
                         }
                         if (game.discUris.size <= 1) {
                             Text(onFileInfo(game.uri), color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
