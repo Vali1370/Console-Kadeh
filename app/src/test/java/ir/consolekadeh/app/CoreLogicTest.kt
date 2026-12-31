@@ -282,8 +282,8 @@ class CoreLogicTest {
             candidates.map { it.uri }
         )
         assertTrue(candidates.all { it.discUris == listOf(it.uri) })
-        assertTrue(candidates.any { it.name.contains("track-a.bin") })
-        assertTrue(candidates.any { it.name.contains("track-b.wav") })
+        assertTrue(candidates.any { it.name.contains("track-a.bin") && it.extension == "BIN" })
+        assertTrue(candidates.any { it.name.contains("track-b.wav") && it.extension == "WAV" })
     }
 
     @Test
