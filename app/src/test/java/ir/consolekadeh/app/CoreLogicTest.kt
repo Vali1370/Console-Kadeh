@@ -246,6 +246,22 @@ class CoreLogicTest {
 
 
     @Test
+    fun exactDuplicateCandidatesIncludeEveryDiscAndDeduplicateUris() {
+        val multiDisc = DetectedGame(
+            "Adventure", ConsoleSystem.PS1, "CUE", "disc-1",
+            discUris = listOf("disc-1", "disc-2", "disc-3")
+        )
+        val singleDisc = DetectedGame("Other", ConsoleSystem.PS2, "ISO", "disc-2")
+
+        val candidates = ExactDuplicateDetector.filesToFingerprint(listOf(multiDisc, singleDisc))
+
+        assertEquals(listOf("disc-1", "disc-2", "disc-3"), candidates.map { it.uri })
+        assertEquals(listOf("Adventure — דיסک 1", "Adventure — דיסک 2", "Adventure — דיסک 3"),
+            candidates.take(3).map { it.name })
+        assertTrue(candidates.all { it.discUris == listOf(it.uri) })
+    }
+
+    @Test
     fun fingerprintsMatchOnlyIdenticalFileBytes() = kotlinx.coroutines.runBlocking {
         val first = FileFingerprint.fromStream(java.io.ByteArrayInputStream("same game data".toByteArray()))
         val identical = FileFingerprint.fromStream(java.io.ByteArrayInputStream("same game data".toByteArray()))
