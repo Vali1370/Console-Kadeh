@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Menu
 import coil.compose.AsyncImage
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -1621,6 +1622,8 @@ private fun ConsoleKadehScreen(
     var sortDescending by remember { mutableStateOf(false) }
     var sortMode by remember { mutableStateOf(0) } // 0=name, 1=console, 2=format, 3=disc count, 4=rating, 5=play time, 6=last played
     var sortMenuExpanded by remember { mutableStateOf(false) }
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val drawerScope = rememberCoroutineScope()
     var selectionMode by remember { mutableStateOf(false) }
     var selectedGameUris by remember { mutableStateOf<Set<String>>(emptySet()) }
     var confirmBulkRemove by remember { mutableStateOf(false) }
@@ -1672,14 +1675,59 @@ private fun ConsoleKadehScreen(
         primary = Accent, background = Bg, surface = Panel,
         onBackground = Color.White, onSurface = Color.White
     )) {
+        ModalNavigationDrawer(
+            drawerState = drawerState,
+            drawerContent = {
+                ModalDrawerSheet(
+                    drawerContainerColor = Panel,
+                    drawerContentColor = Color.White
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("انتخاب کنسول", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp))
+                        Text("برای نمایش بازی‌های هر کنسول، نام آن را انتخاب کن.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 12.dp))
+                        Divider(color = Color(0xFF34415A))
+                        NavigationDrawerItem(
+                            label = { Text("همه کنسول‌ها") },
+                            selected = selected == null,
+                            onClick = { selected = null; drawerScope.launch { drawerState.close() } },
+                            badge = { Text(games.size.toString()) },
+                            colors = NavigationDrawerItemDefaults.colors(
+                                selectedContainerColor = Accent.copy(alpha = 0.22f),
+                                selectedTextColor = Color.White,
+                                unselectedTextColor = Color.LightGray
+                            )
+                        )
+                        (listOf(ConsoleSystem.PS1, ConsoleSystem.PS2, ConsoleSystem.N64, ConsoleSystem.PSP, ConsoleSystem.GAMECUBE, ConsoleSystem.WII, ConsoleSystem.SWITCH, ConsoleSystem.UNKNOWN)).forEach { system ->
+                            NavigationDrawerItem(
+                                label = { Text(system.title) },
+                                selected = selected == system,
+                                onClick = { selected = system; drawerScope.launch { drawerState.close() } },
+                                badge = { Text(games.count { it.system == system }.toString()) },
+                                colors = NavigationDrawerItemDefaults.colors(
+                                    selectedContainerColor = Accent.copy(alpha = 0.22f),
+                                    selectedTextColor = Color.White,
+                                    unselectedTextColor = Color.LightGray
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        ) {
         Scaffold(containerColor = Bg) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).padding(18.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Gamepad, null, tint = Accent, modifier = Modifier.size(34.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Column {
+                    IconButton(onClick = { drawerScope.launch { drawerState.open() } }) {
+                        Icon(Icons.Default.Menu, contentDescription = "باز کردن فهرست کنسول‌ها", tint = Accent)
+                    }
+                    Icon(Icons.Default.Gamepad, null, tint = Accent, modifier = Modifier.size(30.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Column(Modifier.weight(1f)) {
                         Text("کنسول کده", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
-                        Text("کتابخانه هوشمند بازی‌های کنسولی", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                        Text(selected?.title ?: "همه کنسول‌ها", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 Spacer(Modifier.height(20.dp))
@@ -1753,34 +1801,13 @@ private fun ConsoleKadehScreen(
                     singleLine = true
                 )
                 Spacer(Modifier.height(12.dp))
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                OutlinedButton(
+                    onClick = { drawerScope.launch { drawerState.open() } },
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    item {
-                        FilterChip(
-                            selected == null,
-                            { selected = null },
-                            label = { Text("همه (${games.size})") }
-                        )
-                    }
-                    item {
-                        val unknownCount = games.count { it.system == ConsoleSystem.UNKNOWN }
-                        FilterChip(
-                            selected == ConsoleSystem.UNKNOWN,
-                            { selected = ConsoleSystem.UNKNOWN },
-                            label = { Text("نامشخص ($unknownCount)") }
-                        )
-                    }
-                    items(listOf(ConsoleSystem.PS1, ConsoleSystem.PS2, ConsoleSystem.N64, ConsoleSystem.PSP,
-                        ConsoleSystem.GAMECUBE, ConsoleSystem.WII, ConsoleSystem.SWITCH)) { system ->
-                        val systemCount = games.count { it.system == system }
-                        FilterChip(
-                            selected == system,
-                            { selected = system },
-                            label = { Text("${system.title} ($systemCount)") }
-                        )
-                    }
+                    Icon(Icons.Default.Menu, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("فهرست کنسول‌ها  •  ${selected?.title ?: "همه کنسول‌ها"}")
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -2241,6 +2268,7 @@ private fun ConsoleKadehScreen(
                     }
                 }
             }
+        }
         }
         if (showBulkPrefixDialog) {
             AlertDialog(
