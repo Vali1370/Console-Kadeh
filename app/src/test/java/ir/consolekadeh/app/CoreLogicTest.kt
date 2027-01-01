@@ -20,6 +20,23 @@ class CoreLogicTest {
         assertNull(GameCoverRepository.findLikelyMatch("Final Fantasy VII", listOf(deluxe)))
     }
 
+
+    @Test
+    fun validatesImageMagicBytesBeforeSavingCovers() {
+        assertEquals("jpg", GameCoverRepository.imageExtensionFromHeader(
+            byteArrayOf(0xff.toByte(), 0xd8.toByte(), 0xff.toByte(), 0x00)
+        ))
+        assertEquals("png", GameCoverRepository.imageExtensionFromHeader(
+            byteArrayOf(0x89.toByte(), 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)
+        ))
+        assertEquals("gif", GameCoverRepository.imageExtensionFromHeader("GIF89a".toByteArray()))
+        assertEquals("webp", GameCoverRepository.imageExtensionFromHeader(
+            "RIFF0000WEBP".toByteArray()
+        ))
+        assertNull(GameCoverRepository.imageExtensionFromHeader("not an image".toByteArray()))
+        assertNull(GameCoverRepository.imageExtensionFromHeader(byteArrayOf(0x89.toByte(), 0x50)))
+    }
+
     @Test
     fun detectsNintendo64HeaderByteOrders() {
         val headers = listOf(
