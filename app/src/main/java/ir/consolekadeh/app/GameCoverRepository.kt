@@ -23,12 +23,24 @@ object GameCoverRepository {
             requestMethod = "GET"
             connectTimeout = 12000
             readTimeout = 12000
+            instanceFollowRedirects = true
             setRequestProperty("User-Agent", "ConsoleKadehAndroid/1.0 (game-library cover lookup)")
+            setRequestProperty("Accept", "application/json")
         }
         try {
-            val body = connection.inputStream.bufferedReader().use { it.readText() }
+            val status = connection.responseCode
+            if (status !in 200..299) {
+                error("جستجوی کاور با خطای HTTP $status روبه‌رو شد.")
+            }
+            val contentType = connection.contentType.orEmpty()
+                .substringBefore(';').trim().lowercase()
+            if (contentType != "application/json" && !contentType.endsWith("+json")) {
+                error("پاسخ سرویس جستجوی کاور معتبر نیست.")
+            }
+            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
             val root = JSONObject(body)
-            val pages = root.optJSONObject("query")?.optJSONObject("pages") ?: return@withContext emptyList()
+            val pages = root.optJSONObject("query")?.optJSONObject("pages")
+                ?: return@withContext emptyList()
             val result = mutableListOf<CoverCandidate>()
             val keys = pages.keys()
             while (keys.hasNext()) {
@@ -58,13 +70,21 @@ object GameCoverRepository {
     }
 
     suspend fun download(context: Context, candidate: CoverCandidate): String = withContext(Dispatchers.IO) {
-        val connection = (URL(candidate.imageUrl).openConnection() as HttpURLConnection).apply {
+        val imageUrl = URL(candidate.imageUrl)
+        require(imageUrl.protocol == "https") { "نشانی تصویر امن نیست." }
+        val connection = (imageUrl.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 15000
             readTimeout = 20000
+            instanceFollowRedirects = true
             setRequestProperty("User-Agent", "ConsoleKadehAndroid/1.0")
+            setRequestProperty("Accept", "image/*")
         }
         try {
+            val status = connection.responseCode
+            if (status !in 200..299) {
+                error("دریافت تصویر با خطای HTTP $status روبه‌رو شد.")
+            }
             val type = connection.contentType.orEmpty().substringBefore(';').trim().lowercase()
             if (!type.startsWith("image/")) error("پاسخ سرور تصویر معتبر نیست.")
             val declaredLength = connection.contentLengthLong
@@ -74,10 +94,10 @@ object GameCoverRepository {
             val destination = File(directory, safeName)
             val temporary = File(directory, safeName + ".part")
             try {
+                var total = 0L
                 connection.inputStream.use { input ->
                     temporary.outputStream().use { output ->
                         val buffer = ByteArray(8192)
-                        var total = 0L
                         while (true) {
                             val count = input.read(buffer)
                             if (count < 0) break
@@ -87,6 +107,7 @@ object GameCoverRepository {
                         }
                     }
                 }
+                if (total == 0L) error("فایل تصویر خالی است.")
                 if (!temporary.renameTo(destination)) {
                     temporary.copyTo(destination, overwrite = true)
                     temporary.delete()
