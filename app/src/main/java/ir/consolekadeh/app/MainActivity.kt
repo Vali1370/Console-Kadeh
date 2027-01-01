@@ -1926,7 +1926,7 @@ private fun ConsoleKadehScreen(
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box {
-                            TextButton(onClick = { sortMenuExpanded = true }) {
+                            TextButton(onClick = { sortMenuExpanded = true }, colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFD8D0FF))) {
                                 Text("مرتب‌سازی: " + when (sortMode) {
                                     1 -> "کنسول"
                                     2 -> "فرمت"
@@ -1939,7 +1939,8 @@ private fun ConsoleKadehScreen(
                             }
                             DropdownMenu(
                                 expanded = sortMenuExpanded,
-                                onDismissRequest = { sortMenuExpanded = false }
+                                onDismissRequest = { sortMenuExpanded = false },
+                                containerColor = Color(0xFF18243A)
                             ) {
                                 DropdownMenuItem(
                                     text = { Text("بر اساس نام") },
@@ -1962,7 +1963,7 @@ private fun ConsoleKadehScreen(
                                 DropdownMenuItem(text = { Text("بر اساس آخرین اجرا") }, onClick = { sortMode = 6; sortMenuExpanded = false })
                             }
                         }
-                        TextButton(onClick = { sortDescending = !sortDescending }) {
+                        TextButton(onClick = { sortDescending = !sortDescending }, colors = ButtonDefaults.textButtonColors(contentColor = Accent)) {
                             Text(if (sortDescending) "↓ نزولی" else "↑ صعودی")
                         }
                     }
@@ -1982,16 +1983,16 @@ private fun ConsoleKadehScreen(
                     val collections = games.map { it.collection }.filter { it.isNotBlank() }.distinct().sorted()
                     if (collections.isNotEmpty()) {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            item { FilterChip(selected = selectedCollection == null, onClick = { selectedCollection = null }, label = { Text("همه مجموعه‌ها") }) }
+                            item { FilterChip(selected = selectedCollection == null, onClick = { selectedCollection = null }, label = { Text("همه مجموعه‌ها") }, colors = FilterChipDefaults.filterChipColors(containerColor = Color(0xFF18243A), labelColor = Color(0xFFB8C3D8), selectedContainerColor = Accent.copy(alpha = 0.30f), selectedLabelColor = Color.White), border = FilterChipDefaults.filterChipBorder(enabled = true, selected = selectedCollection == null, borderColor = Color(0xFF46536D), selectedBorderColor = Accent)) }
                             items(collections) { name ->
-                                FilterChip(selected = selectedCollection == name, onClick = { selectedCollection = if (selectedCollection == name) null else name }, label = { Text(name + " (" + games.count { it.collection == name } + ")") }) 
+                                FilterChip(selected = selectedCollection == name, onClick = { selectedCollection = if (selectedCollection == name) null else name }, label = { Text(name + " (" + games.count { it.collection == name } + ")") }, colors = FilterChipDefaults.filterChipColors(containerColor = Color(0xFF18243A), labelColor = Color(0xFFB8C3D8), selectedContainerColor = Accent.copy(alpha = 0.30f), selectedLabelColor = Color.White), border = FilterChipDefaults.filterChipBorder(enabled = true, selected = selectedCollection == name, borderColor = Color(0xFF46536D), selectedBorderColor = Accent)) 
                             }
                         }
                     }
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        item { FilterChip(selected = selectedStatus == null, onClick = { selectedStatus = null }, label = { Text("همه وضعیت‌ها") }) }
+                        item { FilterChip(selected = selectedStatus == null, onClick = { selectedStatus = null }, label = { Text("همه وضعیت‌ها") }, colors = FilterChipDefaults.filterChipColors(containerColor = Color(0xFF18243A), labelColor = Color(0xFFB8C3D8), selectedContainerColor = Accent.copy(alpha = 0.30f), selectedLabelColor = Color.White), border = FilterChipDefaults.filterChipBorder(enabled = true, selected = selectedStatus == null, borderColor = Color(0xFF46536D), selectedBorderColor = Accent)) }
                         items(statuses) { (key, label) ->
-                            FilterChip(selected = selectedStatus == key, onClick = { selectedStatus = if (selectedStatus == key) null else key }, label = { Text("$label (${games.count { it.status == key }})") })
+                            FilterChip(selected = selectedStatus == key, onClick = { selectedStatus = if (selectedStatus == key) null else key }, label = { Text("$label (${games.count { it.status == key }})") }, colors = FilterChipDefaults.filterChipColors(containerColor = Color(0xFF18243A), labelColor = Color(0xFFB8C3D8), selectedContainerColor = Accent.copy(alpha = 0.30f), selectedLabelColor = Color.White), border = FilterChipDefaults.filterChipBorder(enabled = true, selected = selectedStatus == key, borderColor = Color(0xFF46536D), selectedBorderColor = Accent))
                         }
                     }
     
