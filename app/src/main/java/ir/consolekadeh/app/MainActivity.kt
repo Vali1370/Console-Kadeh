@@ -2585,7 +2585,7 @@ private fun ConsoleKadehScreen(
                                         Text(if (games.isEmpty()) "کتابخانه هنوز خالی است" else "بازی‌ای با این مشخصات پیدا نشد", fontWeight = FontWeight.Bold, color = Color.White, style = MaterialTheme.typography.titleMedium)
                                         if (games.isEmpty()) {
                                             Text("برای شروع، پوشه‌ای را انتخاب کن که فایل‌های بازی در آن قرار دارند.", color = Color.LightGray)
-                                            Button(onClick = onPick, shape = RoundedCornerShape(14.dp)) {
+                                            Button(onClick = { showSettingsPage = true }, shape = RoundedCornerShape(14.dp)) {
                                                 Icon(Icons.Default.FolderOpen, contentDescription = null)
                                                 Spacer(Modifier.width(6.dp))
                                                 Text("انتخاب پوشه بازی‌ها")
@@ -2708,7 +2708,7 @@ private fun ConsoleKadehScreen(
                                     if (games.isEmpty()) {
                                         Text("کتابخانه هنوز خالی است", fontWeight = FontWeight.Bold, color = Color.White, style = MaterialTheme.typography.titleMedium)
                                         Text("برای شروع، پوشه‌ای را انتخاب کن که فایل‌های بازی در آن قرار دارند.", color = Color.LightGray)
-                                        Button(onClick = onPick, shape = RoundedCornerShape(14.dp)) {
+                                        Button(onClick = { showSettingsPage = true }, shape = RoundedCornerShape(14.dp)) {
                                             Icon(Icons.Default.FolderOpen, contentDescription = null)
                                             Spacer(Modifier.width(6.dp))
                                             Text("انتخاب پوشه بازی‌ها")
