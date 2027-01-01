@@ -30,6 +30,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Gamepad
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.FileDownload
@@ -1775,18 +1779,29 @@ private fun ConsoleKadehScreen(
             }
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 14.dp, vertical = 10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { drawerScope.launch { drawerState.open() } }) {
-                        Icon(Icons.Default.Menu, contentDescription = "باز کردن فهرست کنسول‌ها", tint = Accent, modifier = Modifier.size(30.dp))
-                    }
-                    Icon(Icons.Default.Gamepad, null, tint = Accent, modifier = Modifier.size(34.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("کنسول‌کده", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = Color.White)
-                        Text(selected?.title ?: "دنیای بازی‌های کنسولی", color = Color(0xFFB9A8FF), style = MaterialTheme.typography.bodySmall)
-                    }
-                    Surface(color = Accent.copy(alpha = 0.16f), shape = RoundedCornerShape(14.dp)) {
-                        Text(" ${games.size} بازی ", modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp), color = Color.White, fontWeight = FontWeight.Bold)
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF111A2D)),
+                    shape = RoundedCornerShape(20.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Accent.copy(alpha = 0.24f)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = { drawerScope.launch { drawerState.open() } }) {
+                            Icon(Icons.Default.Menu, contentDescription = "باز کردن فهرست کنسول‌ها", tint = Accent, modifier = Modifier.size(30.dp))
+                        }
+                        Icon(Icons.Default.Gamepad, null, tint = Accent, modifier = Modifier.size(34.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("کنسول‌کده", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = Color.White)
+                            Text(selected?.title ?: "دنیای بازی‌های کنسولی", color = Color(0xFFB9A8FF), style = MaterialTheme.typography.bodySmall)
+                        }
+                        Surface(color = Accent.copy(alpha = 0.16f), shape = RoundedCornerShape(14.dp)) {
+                            Text(" ${games.size} بازی ", modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp), color = Color.White, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
