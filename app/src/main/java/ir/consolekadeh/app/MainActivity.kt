@@ -367,7 +367,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         } else {
-                            File(Uri.parse(localUri).path.orEmpty()).delete()
+                            java.io.File(Uri.parse(localUri).path.orEmpty()).delete()
                         }
                     }
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
