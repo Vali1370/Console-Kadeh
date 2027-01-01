@@ -48,7 +48,7 @@ object GameCoverRepository {
     fun findLikelyMatch(title: String, candidates: List<CoverCandidate>): CoverCandidate? {
         fun normalize(value: String): String = value.lowercase()
             .replace(Regex("\\([^)]*\\)|\\[[^]]*]"), " ")
-            .replace(Regex("[^a-z0-9]"), "")
+            .replace(Regex("[^\\p{L}\\p{N}]"), "")
         val wanted = normalize(title)
         if (wanted.length < 4) return null
         return candidates.firstOrNull { candidate ->
