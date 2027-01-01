@@ -5,6 +5,7 @@ import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.BufferedInputStream
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -70,6 +71,23 @@ object GameCoverRepository {
         }
     }
 
+    internal fun imageExtensionFromHeader(header: ByteArray): String? {
+        fun byteAt(index: Int): Int = header.getOrNull(index)?.toInt()?.and(0xff) ?: -1
+        if (header.size >= 3 && byteAt(0) == 0xff && byteAt(1) == 0xd8 && byteAt(2) == 0xff) return "jpg"
+        if (header.size >= 8 && header.copyOfRange(0, 8).contentEquals(
+                byteArrayOf(0x89.toByte(), 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)
+            )) return "png"
+        if (header.size >= 6) {
+            val signature = String(header, 0, 6, Charsets.US_ASCII)
+            if (signature == "GIF87a" || signature == "GIF89a") return "gif"
+        }
+        if (header.size >= 12 &&
+            String(header, 0, 4, Charsets.US_ASCII) == "RIFF" &&
+            String(header, 8, 4, Charsets.US_ASCII) == "WEBP"
+        ) return "webp"
+        return null
+    }
+
     suspend fun download(context: Context, candidate: CoverCandidate): String = withContext(Dispatchers.IO) {
         val imageUrl = URL(candidate.imageUrl)
         require(imageUrl.protocol == "https") { "نشانی تصویر امن نیست." }
@@ -108,7 +126,21 @@ object GameCoverRepository {
             val temporary = File(directory, safeName + ".part")
             try {
                 var total = 0L
-                connection.inputStream.use { input ->
+                BufferedInputStream(connection.inputStream).use { input ->
+                    input.mark(16)
+                    val header = ByteArray(12)
+                    var headerSize = 0
+                    while (headerSize < header.size) {
+                        val count = input.read(header, headerSize, header.size - headerSize)
+                        if (count < 0) break
+                        headerSize += count
+                    }
+                    input.reset()
+                    val detectedExtension = imageExtensionFromHeader(header.copyOf(headerSize))
+                        ?: error("محتوای دریافتی یک تصویر معتبر نیست.")
+                    if (detectedExtension != extension) {
+                        error("قالب واقعی تصویر با نوع اعلام‌شدهٔ سرور مطابقت ندارد.")
+                    }
                     temporary.outputStream().use { output ->
                         val buffer = ByteArray(8192)
                         while (true) {
