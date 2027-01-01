@@ -45,6 +45,18 @@ object GameCoverRepository {
         }
     }
 
+    fun findLikelyMatch(title: String, candidates: List<CoverCandidate>): CoverCandidate? {
+        fun normalize(value: String): String = value.lowercase()
+            .replace(Regex("\\([^)]*\\)|\\[[^]]*]"), " ")
+            .replace(Regex("[^a-z0-9]"), "")
+        val wanted = normalize(title)
+        if (wanted.length < 4) return null
+        return candidates.firstOrNull { candidate ->
+            val found = normalize(candidate.title)
+            found.length >= 5 && (found.contains(wanted) || wanted.contains(found))
+        }
+    }
+
     suspend fun download(context: Context, candidate: CoverCandidate): String = withContext(Dispatchers.IO) {
         val connection = (URL(candidate.imageUrl).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
