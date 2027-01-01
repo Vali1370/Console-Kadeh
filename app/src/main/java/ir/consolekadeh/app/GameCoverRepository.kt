@@ -9,6 +9,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.security.MessageDigest
 
 data class CoverCandidate(val title: String, val imageUrl: String)
 
@@ -85,12 +86,24 @@ object GameCoverRepository {
             if (status !in 200..299) {
                 error("دریافت تصویر با خطای HTTP $status روبه‌رو شد.")
             }
+            require(connection.url.protocol.equals("https", ignoreCase = true)) {
+                "نشانی نهایی تصویر امن نیست."
+            }
             val type = connection.contentType.orEmpty().substringBefore(';').trim().lowercase()
-            if (!type.startsWith("image/")) error("پاسخ سرور تصویر معتبر نیست.")
+            val extension = when (type) {
+                "image/jpeg", "image/jpg" -> "jpg"
+                "image/png" -> "png"
+                "image/webp" -> "webp"
+                "image/gif" -> "gif"
+                else -> error("قالب تصویر پشتیبانی نمی‌شود.")
+            }
             val declaredLength = connection.contentLengthLong
             if (declaredLength > MAX_COVER_BYTES) error("حجم تصویر بیش از ۱۰ مگابایت است.")
             val directory = File(context.filesDir, "game_covers").apply { mkdirs() }
-            val safeName = candidate.imageUrl.hashCode().toUInt().toString(16) + ".img"
+            val digest = MessageDigest.getInstance("SHA-256")
+                .digest(candidate.imageUrl.toByteArray(Charsets.UTF_8))
+                .joinToString("") { "%02x".format(it) }
+            val safeName = "${digest}.$extension"
             val destination = File(directory, safeName)
             val temporary = File(directory, safeName + ".part")
             try {
