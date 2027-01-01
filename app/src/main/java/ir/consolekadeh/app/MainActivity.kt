@@ -1805,8 +1805,12 @@ private fun ConsoleKadehScreen(
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF34415A))) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF121C31)),
+                    shape = RoundedCornerShape(20.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Accent.copy(alpha = 0.22f)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                ) {
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.weight(1f)) {
@@ -1816,12 +1820,24 @@ private fun ConsoleKadehScreen(
                             Icon(Icons.Default.Gamepad, null, tint = Accent, modifier = Modifier.size(30.dp))
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = onPick, modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp)) {
+                            Button(
+                                onClick = onPick,
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(13.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.White)
+                            ) {
                                 Icon(Icons.Default.FolderOpen, null)
                                 Spacer(Modifier.width(6.dp))
                                 Text("انتخاب پوشه")
                             }
-                            OutlinedButton(onClick = onRescan, modifier = Modifier.weight(1f), enabled = !scanning, shape = RoundedCornerShape(13.dp)) {
+                            OutlinedButton(
+                                onClick = onRescan,
+                                modifier = Modifier.weight(1f),
+                                enabled = !scanning,
+                                shape = RoundedCornerShape(13.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Accent.copy(alpha = 0.65f)),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFD8D0FF))
+                            ) {
                                 Icon(Icons.Default.Search, null)
                                 Spacer(Modifier.width(6.dp))
                                 Text("اسکن مجدد")
