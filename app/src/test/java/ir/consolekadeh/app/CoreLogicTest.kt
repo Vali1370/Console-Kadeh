@@ -7,6 +7,20 @@ import org.junit.Test
 
 class CoreLogicTest {
     @Test
+    fun coverMatchingAcceptsExactTitlesAcrossUnicodeScripts() {
+        val candidate = CoverCandidate("ポケットモンスター", "https://example.test/cover.jpg")
+        assertEquals(candidate, GameCoverRepository.findLikelyMatch("ポケットモンスター", listOf(candidate)))
+    }
+
+    @Test
+    fun coverMatchingIgnoresPunctuationButRejectsDifferentEditions() {
+        val exact = CoverCandidate("Final Fantasy VII", "https://example.test/exact.jpg")
+        val deluxe = CoverCandidate("Final Fantasy VII Deluxe", "https://example.test/deluxe.jpg")
+        assertEquals(exact, GameCoverRepository.findLikelyMatch("Final-Fantasy_VII", listOf(deluxe, exact)))
+        assertNull(GameCoverRepository.findLikelyMatch("Final Fantasy VII", listOf(deluxe)))
+    }
+
+    @Test
     fun detectsNintendo64HeaderByteOrders() {
         val headers = listOf(
             byteArrayOf(0x80.toByte(), 0x37, 0x12, 0x40),
