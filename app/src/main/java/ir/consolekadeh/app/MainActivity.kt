@@ -2002,22 +2002,32 @@ private fun ConsoleKadehScreen(
                 if (games.isNotEmpty()) {
                     Card(
                         modifier = Modifier.fillMaxWidth().clickable { showLibraryHealth = true },
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1B263B))
+                        shape = RoundedCornerShape(18.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Accent.copy(alpha = 0.42f)),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF121C31)),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
                     ) {
                         Row(
-                            Modifier.fillMaxWidth().padding(14.dp),
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 15.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Text("سلامت کتابخانه", style = MaterialTheme.typography.titleMedium, color = Color.White)
                                 Text(
                                     "تکراری: ${possibleDuplicates.size} گروه  •  دیسک ناقص: ${discSetIssues.size}  •  بدون کاور: ${gamesWithoutCover.size}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = Color.LightGray
+                                    color = Color(0xFFC5B8FF)
                                 )
                             }
-                            Icon(Icons.Default.Search, contentDescription = "گزارش سلامت کتابخانه", tint = Accent)
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .background(Accent.copy(alpha = 0.18f), RoundedCornerShape(13.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Default.Search, contentDescription = "گزارش سلامت کتابخانه", tint = Accent)
+                            }
                         }
                     }
                 }
