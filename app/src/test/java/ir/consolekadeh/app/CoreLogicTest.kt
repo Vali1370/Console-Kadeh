@@ -34,6 +34,7 @@ class CoreLogicTest {
             "RIFF0000WEBP".toByteArray()
         ))
         assertNull(GameCoverRepository.imageExtensionFromHeader("not an image".toByteArray()))
+        assertNull(GameCoverRepository.imageExtensionFromHeader("RIFF0000WEB".toByteArray()))
         assertNull(GameCoverRepository.imageExtensionFromHeader(byteArrayOf(0x89.toByte(), 0x50)))
     }
 
