@@ -342,6 +342,48 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun autoFetchMissingCovers(games: List<DetectedGame>) {
+        val targets = games.filter { it.coverUri.isNullOrBlank() }.take(30)
+        if (targets.isEmpty()) return
+        lifecycleScope.launch(Dispatchers.IO) {
+            var downloaded = 0
+            targets.forEach { game ->
+                try {
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                    // Respect covers added manually while the background lookup is running.
+                    val current = database.gameDao().getAll().firstOrNull { it.uri == game.uri }
+                    if (current?.coverUri.isNullOrBlank()) {
+                        val candidates = GameCoverRepository.search(game.name, game.system.title)
+                        val match = GameCoverRepository.findLikelyMatch(game.name, candidates) ?: return@forEach
+                        val localUri = GameCoverRepository.download(this@MainActivity, match)
+                        val latest = database.gameDao().getAll().firstOrNull { it.uri == game.uri }
+                        if (latest?.coverUri.isNullOrBlank()) {
+                            database.gameDao().updateCover(game.uri, localUri)
+                            downloaded++
+                            withContext(Dispatchers.Main) {
+                                val index = scanned.indexOfFirst { it.uri == game.uri }
+                                if (index >= 0 && scanned[index].coverUri.isNullOrBlank()) {
+                                    scanned[index] = scanned[index].copy(coverUri = localUri)
+                                }
+                            }
+                        } else {
+                            File(Uri.parse(localUri).path.orEmpty()).delete()
+                        }
+                    }
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // One unavailable title or network error must not stop other cover lookups.
+                }
+            }
+            if (downloaded > 0) {
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(this@MainActivity, "$downloaded کاور بازی به‌صورت خودکار دریافت شد.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
     private fun saveOnlineCover(candidate: CoverCandidate) {
         val gameUri = selectedCoverTarget ?: return
         lifecycleScope.launch {
@@ -1540,6 +1582,8 @@ class MainActivity : ComponentActivity() {
                         ).show()
                     }
                 }
+                // Fetch likely matching covers in the background; scanning stays responsive.
+                lifecycleScope.launch { autoFetchMissingCovers(withCovers) }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 // Cancellation is a lifecycle/control-flow event, not a scan failure.
                 throw cancelled
