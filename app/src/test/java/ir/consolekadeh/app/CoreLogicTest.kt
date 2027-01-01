@@ -473,4 +473,15 @@ class CoreLogicTest {
     }
 
 
+
+    @Test
+    fun rejectsInvalidOrExcessiveCoverDimensions() {
+        assertTrue(GameCoverRepository.isImageDimensionsAllowed(600, 900))
+        assertTrue(GameCoverRepository.isImageDimensionsAllowed(8192, 4882))
+        assertTrue(!GameCoverRepository.isImageDimensionsAllowed(0, 900))
+        assertTrue(!GameCoverRepository.isImageDimensionsAllowed(600, -1))
+        assertTrue(!GameCoverRepository.isImageDimensionsAllowed(8193, 100))
+        assertTrue(!GameCoverRepository.isImageDimensionsAllowed(8192, 4883))
+    }
+
 }
