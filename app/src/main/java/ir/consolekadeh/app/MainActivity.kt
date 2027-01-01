@@ -2034,14 +2034,57 @@ private fun ConsoleKadehScreen(
                 if (showLibraryHealth) {
                     AlertDialog(
                         onDismissRequest = { showLibraryHealth = false },
-                        title = { Text("گزارش سلامت کتابخانه") },
+                        title = {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .background(Accent.copy(alpha = 0.18f), RoundedCornerShape(12.dp)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Default.Search, contentDescription = null, tint = Accent)
+                                }
+                                Text("گزارش سلامت کتابخانه", color = Color.White)
+                            }
+                        },
                         text = {
                             Column(
                                 modifier = Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Text("بازی‌های ثبت‌شده: ${games.size}")
-                                Text("گروه‌های احتمالا تکراری: ${possibleDuplicates.size}")
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(16.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Accent.copy(alpha = 0.30f)),
+                                    colors = CardDefaults.cardColors(containerColor = Color(0xFF18243A))
+                                ) {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth().padding(13.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text("بازی‌های ثبت‌شده", color = Color(0xFFB8C3D8))
+                                            Text(games.size.toString(), color = Color.White, fontWeight = FontWeight.Bold)
+                                        }
+                                        Divider(color = Color(0xFF34415A))
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text("گروه‌های احتمالا تکراری", color = Color(0xFFB8C3D8))
+                                            Text(possibleDuplicates.size.toString(), color = if (possibleDuplicates.isEmpty()) Color(0xFF9FE0B5) else Color(0xFFFFC078), fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                                Text("بررسی فایل‌های کاملاً یکسان", color = Color(0xFFC5B8FF), fontWeight = FontWeight.SemiBold)
                                 if (exactDuplicateProgress == null) {
                                     TextButton(onClick = onFindExactDuplicates, modifier = Modifier.fillMaxWidth()) {
                                         Text("جستجوی فایل‌های کاملاً یکسان با SHA-256")
@@ -2061,7 +2104,7 @@ private fun ConsoleKadehScreen(
                                         Text("بررسی «${group.first().name}» — ${group.size} مورد", color = Color(0xFFFFC078))
                                     }
                                 }
-                                Text("مجموعه‌های دارای شماره دیسک گمشده یا تکراری: ${discSetIssues.size}")
+                                Text("مجموعه‌های دارای شماره دیسک گمشده یا تکراری: ${discSetIssues.size}", color = Color(0xFFC5B8FF), fontWeight = FontWeight.SemiBold)
                                 discSetIssues.forEach { issue ->
                                     val details = buildList {
                                         if (issue.missingNumbers.isNotEmpty()) add("گمشده: " + issue.missingNumbers.joinToString("، "))
@@ -2071,7 +2114,7 @@ private fun ConsoleKadehScreen(
                                 }
                                 val zeroByteEntries = LibraryHealthReport.entries(zeroByteFileUris, healthFileLabels)
                                 val unreadableEntries = LibraryHealthReport.entries(unreadableFileUris, healthFileLabels)
-                                Text("فایل‌هایی با حجم صفر طبق گزارش SAF: ${zeroByteEntries.size}", color = if (zeroByteEntries.isEmpty()) Color.LightGray else Color(0xFFFFB4AB))
+                                Text("فایل‌هایی با حجم صفر طبق گزارش SAF: ${zeroByteEntries.size}", color = if (zeroByteEntries.isEmpty()) Color(0xFF9FE0B5) else Color(0xFFFFB4AB), fontWeight = FontWeight.SemiBold)
                                 zeroByteEntries.forEach { entry ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -2085,7 +2128,7 @@ private fun ConsoleKadehScreen(
                                         }) { Text("آزمایش باز کردن") }
                                     }
                                 }
-                                Text("فایل‌هایی که SAF دسترسی خواندنشان را تأیید نکرد: ${unreadableEntries.size}", color = if (unreadableEntries.isEmpty()) Color.LightGray else Color(0xFFFFB4AB))
+                                Text("فایل‌هایی که SAF دسترسی خواندنشان را تأیید نکرد: ${unreadableEntries.size}", color = if (unreadableEntries.isEmpty()) Color(0xFF9FE0B5) else Color(0xFFFFB4AB), fontWeight = FontWeight.SemiBold)
                                 unreadableEntries.forEach { entry ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -2099,13 +2142,20 @@ private fun ConsoleKadehScreen(
                                         }) { Text("آزمایش باز کردن") }
                                     }
                                 }
-                                Text("بازی‌های بدون کاور: ${gamesWithoutCover.size}")
-                                gamesWithoutCover.forEach { Text("• " + it.name) }
+                                Text("بازی‌های بدون کاور: ${gamesWithoutCover.size}", color = Color(0xFFC5B8FF), fontWeight = FontWeight.SemiBold)
+                                gamesWithoutCover.forEach { Text("• " + it.name, color = Color(0xFFB8C3D8)) }
                                 Text("بررسی دسترسی با بازکردن جریان فایل و خواندن حداکثر یک بایت انجام می‌شود؛ اگر جریان فوراً پایان یابد، فایل صفر‌بایتی گزارش می‌شود. خطای بازکردن/خواندن به معنی عدم دسترسی در زمان اسکن است، نه اثبات خرابی. هیچ فایل یا رکوردی خودکار حذف یا تغییر نمی‌شود.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
                             }
                         },
-                        confirmButton = { TextButton(onClick = { showLibraryHealth = false }) { Text("بستن") } },
-                        containerColor = Panel
+                        confirmButton = {
+                            TextButton(onClick = { showLibraryHealth = false }) {
+                                Text("بستن", color = Color(0xFFC5B8FF))
+                            }
+                        },
+                        shape = RoundedCornerShape(24.dp),
+                        containerColor = Color(0xFF101A2D),
+                        titleContentColor = Color.White,
+                        textContentColor = Color(0xFFE0E6F2)
                     )
                 }
                 exactDuplicateReport?.let { report ->
