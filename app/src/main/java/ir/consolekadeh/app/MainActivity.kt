@@ -347,6 +347,8 @@ class MainActivity : ComponentActivity() {
         if (targets.isEmpty()) return
         lifecycleScope.launch(Dispatchers.IO) {
             var downloaded = 0
+            var noMatch = 0
+            var failed = 0
             targets.forEach { game ->
                 try {
                     kotlinx.coroutines.currentCoroutineContext().ensureActive()
@@ -354,7 +356,11 @@ class MainActivity : ComponentActivity() {
                     val current = database.gameDao().getAll().firstOrNull { it.uri == game.uri }
                     if (current?.coverUri.isNullOrBlank()) {
                         val candidates = GameCoverRepository.search(game.name, game.system.title)
-                        val match = GameCoverRepository.findLikelyMatch(game.name, candidates) ?: return@forEach
+                        val match = GameCoverRepository.findLikelyMatch(game.name, candidates)
+                        if (match == null) {
+                            noMatch++
+                            return@forEach
+                        }
                         val localUri = GameCoverRepository.download(this@MainActivity, match)
                         val latest = database.gameDao().getAll().firstOrNull { it.uri == game.uri }
                         if (latest?.coverUri.isNullOrBlank()) {
@@ -373,12 +379,19 @@ class MainActivity : ComponentActivity() {
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
-                    // One unavailable title or network error must not stop other cover lookups.
+                    failed++
+                    // Keep processing other games if one lookup or download fails.
                 }
             }
-            if (downloaded > 0) {
+            if (downloaded > 0 || noMatch > 0 || failed > 0) {
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(this@MainActivity, "$downloaded کاور بازی به‌صورت خودکار دریافت شد.", Toast.LENGTH_LONG).show()
+                    val summary = buildString {
+                        append("$downloaded کاور دریافت شد")
+                        if (noMatch > 0) append("؛ برای $noMatch بازی تطبیق دقیقی پیدا نشد")
+                        if (failed > 0) append("؛ دریافت $failed کاور با خطا روبه‌رو شد")
+                        append("؛ از حداکثر ${targets.size} بازی بررسی‌شده")
+                    }
+                    Toast.makeText(this@MainActivity, summary, Toast.LENGTH_LONG).show()
                 }
             }
         }
