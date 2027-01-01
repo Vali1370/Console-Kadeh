@@ -53,7 +53,7 @@ object GameCoverRepository {
         if (wanted.length < 4) return null
         return candidates.firstOrNull { candidate ->
             val found = normalize(candidate.title)
-            found.length >= 5 && (found.contains(wanted) || wanted.contains(found))
+            found.length >= 4 && found == wanted
         }
     }
 
