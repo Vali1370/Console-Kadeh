@@ -1751,26 +1751,26 @@ private fun ConsoleKadehScreen(
         Scaffold(
             containerColor = Bg,
             bottomBar = {
-                NavigationBar(containerColor = Panel, contentColor = Color.White) {
+                NavigationBar(containerColor = Color(0xFF111A2D), contentColor = Color.White, tonalElevation = 8.dp) {
                     NavigationBarItem(selected = bottomDestination == 0, onClick = {
                         bottomDestination = 0
                         favoritesOnly = false
                         selectedStatus = null
                         selectedCollection = null
-                    }, icon = { Icon(Icons.Default.Home, contentDescription = null) }, label = { Text("خانه") })
+                    }, icon = { Icon(Icons.Default.Home, contentDescription = null) }, label = { Text("خانه") }, colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, selectedTextColor = Color(0xFFB9A8FF), indicatorColor = Accent.copy(alpha = 0.30f), unselectedIconColor = Color(0xFF8995AD), unselectedTextColor = Color(0xFF9AA6BD)))
                     NavigationBarItem(selected = bottomDestination == 1, onClick = {
                         bottomDestination = 1
                         favoritesOnly = !favoritesOnly
-                    }, icon = { Icon(Icons.Default.Favorite, contentDescription = null) }, label = { Text("علاقه‌مندی‌ها") })
+                    }, icon = { Icon(Icons.Default.Favorite, contentDescription = null) }, label = { Text("علاقه‌مندی‌ها") }, colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, selectedTextColor = Color(0xFFB9A8FF), indicatorColor = Accent.copy(alpha = 0.30f), unselectedIconColor = Color(0xFF8995AD), unselectedTextColor = Color(0xFF9AA6BD)))
                     NavigationBarItem(selected = bottomDestination == 2, onClick = {
                         bottomDestination = 2
                         sortMode = 6
                         sortDescending = true
-                    }, icon = { Icon(Icons.Default.History, contentDescription = null) }, label = { Text("تاریخچه") })
+                    }, icon = { Icon(Icons.Default.History, contentDescription = null) }, label = { Text("تاریخچه") }, colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, selectedTextColor = Color(0xFFB9A8FF), indicatorColor = Accent.copy(alpha = 0.30f), unselectedIconColor = Color(0xFF8995AD), unselectedTextColor = Color(0xFF9AA6BD)))
                     NavigationBarItem(selected = bottomDestination == 3, onClick = {
                         bottomDestination = 3
                         showLibraryTools = !showLibraryTools
-                    }, icon = { Icon(Icons.Default.Apps, contentDescription = null) }, label = { Text("بیشتر") })
+                    }, icon = { Icon(Icons.Default.Apps, contentDescription = null) }, label = { Text("بیشتر") }, colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, selectedTextColor = Color(0xFFB9A8FF), indicatorColor = Accent.copy(alpha = 0.30f), unselectedIconColor = Color(0xFF8995AD), unselectedTextColor = Color(0xFF9AA6BD)))
                 }
             }
         ) { padding ->
