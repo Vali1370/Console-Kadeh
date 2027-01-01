@@ -1,6 +1,7 @@
 package ir.consolekadeh.app
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -16,6 +17,33 @@ data class CoverCandidate(val title: String, val imageUrl: String)
 
 object GameCoverRepository {
     private const val MAX_COVER_BYTES = 10L * 1024L * 1024L
+    private const val MAX_IMAGE_DIMENSION = 8192
+    private const val MAX_IMAGE_PIXELS = 40_000_000L
+    private const val MAX_DECODE_PIXELS = 1_500_000L
+
+    internal fun isImageDimensionsAllowed(width: Int, height: Int): Boolean =
+        width > 0 && height > 0 &&
+            width <= MAX_IMAGE_DIMENSION && height <= MAX_IMAGE_DIMENSION &&
+            width.toLong() * height.toLong() <= MAX_IMAGE_PIXELS
+
+    private fun validateDecodedImage(file: File) {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        val width = bounds.outWidth
+        val height = bounds.outHeight
+        if (!isImageDimensionsAllowed(width, height)) {
+            error("ابعاد تصویر نامعتبر یا بیش از حد مجاز است.")
+        }
+
+        var sampleSize = 1
+        while ((width / sampleSize).toLong() * (height / sampleSize).toLong() > MAX_DECODE_PIXELS) {
+            sampleSize *= 2
+        }
+        val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        val bitmap = BitmapFactory.decodeFile(file.absolutePath, options)
+            ?: error("فایل تصویر خراب است یا به‌طور کامل رمزگشایی نمی‌شود.")
+        bitmap.recycle()
+    }
 
     suspend fun search(title: String, console: String): List<CoverCandidate> = withContext(Dispatchers.IO) {
         val searchText = "$title $console video game cover".trim()
@@ -153,6 +181,7 @@ object GameCoverRepository {
                     }
                 }
                 if (total == 0L) error("فایل تصویر خالی است.")
+                validateDecodedImage(temporary)
                 if (!temporary.renameTo(destination)) {
                     temporary.copyTo(destination, overwrite = true)
                     temporary.delete()
