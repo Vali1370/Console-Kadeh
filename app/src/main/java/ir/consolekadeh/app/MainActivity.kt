@@ -2097,6 +2097,35 @@ private fun ConsoleKadehScreen(
                                     ) {
                                         Text(if (game.favorite) "⭐" else "☆", style = MaterialTheme.typography.titleLarge)
                                     }
+                                    Surface(
+                                        modifier = Modifier.align(Alignment.BottomStart).padding(7.dp),
+                                        color = Color(0xE6101930),
+                                        shape = RoundedCornerShape(8.dp),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, Accent.copy(alpha = 0.42f))
+                                    ) {
+                                        Text(
+                                            game.extension.uppercase(),
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            color = Color.White,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                    if (game.discUris.size > 1) {
+                                        Surface(
+                                            modifier = Modifier.align(Alignment.BottomEnd).padding(7.dp),
+                                            color = Color(0xE6101930),
+                                            shape = RoundedCornerShape(8.dp),
+                                            border = androidx.compose.foundation.BorderStroke(1.dp, Accent.copy(alpha = 0.42f))
+                                        ) {
+                                            Text(
+                                                "${game.discUris.size} دیسک",
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                                color = Color.White,
+                                                style = MaterialTheme.typography.labelSmall
+                                            )
+                                        }
+                                    }
                                 }
                                 Text(
                                     game.name,
@@ -2105,13 +2134,6 @@ private fun ConsoleKadehScreen(
                                     style = if (compactGrid) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleSmall,
                                     maxLines = 2,
                                     minLines = 2
-                                )
-                                Text(
-                                    game.system.title + " • " + game.extension +
-                                        if (game.discUris.size > 1) " • ${game.discUris.size} دیسک" else "",
-                                    color = Color.LightGray,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    maxLines = 1
                                 )
                                 if (game.rating > 0) {
                                     Text("★".repeat(game.rating), color = Color(0xFFFFD166), style = MaterialTheme.typography.labelSmall)
