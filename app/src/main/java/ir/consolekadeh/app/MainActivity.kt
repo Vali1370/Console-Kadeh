@@ -1895,8 +1895,11 @@ private fun ConsoleKadehScreen(
                     singleLine = true,
                     shape = RoundedCornerShape(18.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = Panel, unfocusedContainerColor = Panel,
-                        focusedBorderColor = Accent, unfocusedBorderColor = Color(0xFF34415A), cursorColor = Accent
+                        focusedTextColor = Color.White, unfocusedTextColor = Color(0xFFE5E9F3),
+                        focusedContainerColor = Color(0xFF121B2E), unfocusedContainerColor = Color(0xFF121B2E),
+                        focusedBorderColor = Accent, unfocusedBorderColor = Color(0xFF46536D),
+                        focusedLeadingIconColor = Accent, unfocusedLeadingIconColor = Color(0xFF9AA6BD),
+                        cursorColor = Accent
                     )
                 )
                 Spacer(Modifier.height(12.dp))
@@ -1908,7 +1911,18 @@ private fun ConsoleKadehScreen(
                     FilterChip(
                         selected = favoritesOnly,
                         onClick = { favoritesOnly = !favoritesOnly },
-                        label = { Text("⭐ علاقه‌مندی‌ها (${games.count { it.favorite }})") }
+                        label = { Text("⭐ علاقه‌مندی‌ها (${games.count { it.favorite }})") },
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = Color(0xFF18243A),
+                            labelColor = Color(0xFFB8C3D8),
+                            selectedContainerColor = Accent.copy(alpha = 0.30f),
+                            selectedLabelColor = Color.White
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true, selected = favoritesOnly,
+                            borderColor = Color(0xFF46536D),
+                            selectedBorderColor = Accent.copy(alpha = 0.85f)
+                        )
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box {
@@ -1955,7 +1969,8 @@ private fun ConsoleKadehScreen(
                 }
                 OutlinedButton(
                     onClick = { showMoreFilters = !showMoreFilters },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFD8D0FF))
                 ) {
                     Text(
                         if (showMoreFilters) "بستن فیلترهای بیشتر ▲"
