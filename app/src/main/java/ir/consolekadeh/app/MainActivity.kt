@@ -39,6 +39,8 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.ArrowBack
 import coil.compose.AsyncImage
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -1603,6 +1605,7 @@ private fun ConsoleKadehScreen(
     onSaveGamePlayTime: (String, Long) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
+    var showSettingsPage by remember { mutableStateOf(false) }
     var showLibraryHealth by remember { mutableStateOf(false) }
     var duplicateReviewGroup by remember { mutableStateOf<List<DetectedGame>?>(null) }
     var confirmCleanupCovers by remember { mutableStateOf(false) }
@@ -1755,7 +1758,7 @@ private fun ConsoleKadehScreen(
         Scaffold(
             containerColor = Bg,
             bottomBar = {
-                NavigationBar(containerColor = Color(0xFF111A2D), contentColor = Color.White, tonalElevation = 8.dp) {
+                if (selected != null && !showSettingsPage) NavigationBar(containerColor = Color(0xFF111A2D), contentColor = Color.White, tonalElevation = 8.dp) {
                     NavigationBarItem(selected = bottomDestination == 0, onClick = {
                         bottomDestination = 0
                         favoritesOnly = false
@@ -1790,104 +1793,163 @@ private fun ConsoleKadehScreen(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IconButton(onClick = { drawerScope.launch { drawerState.open() } }) {
-                            Icon(Icons.Default.Menu, contentDescription = "باز کردن فهرست کنسول‌ها", tint = Accent, modifier = Modifier.size(30.dp))
+                        IconButton(onClick = {
+                            if (showSettingsPage) showSettingsPage = false
+                            else drawerScope.launch { drawerState.open() }
+                        }) {
+                            Icon(if (showSettingsPage) Icons.Default.ArrowBack else Icons.Default.Menu, contentDescription = if (showSettingsPage) "بازگشت" else "باز کردن فهرست کنسول‌ها", tint = Accent, modifier = Modifier.size(28.dp))
                         }
                         Icon(Icons.Default.Gamepad, null, tint = Accent, modifier = Modifier.size(34.dp))
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("کنسول‌کده", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = Color.White)
-                            Text(selected?.title ?: "دنیای بازی‌های کنسولی", color = Color(0xFFB9A8FF), style = MaterialTheme.typography.bodySmall)
+                            Text(if (showSettingsPage) "تنظیمات" else "کنسول‌کده", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = Color.White)
+                            Text(if (showSettingsPage) "شخصی‌سازی کتابخانه بازی‌ها" else selected?.title ?: "دنیای بازی‌های کنسولی", color = Color(0xFFB9A8FF), style = MaterialTheme.typography.bodySmall)
                         }
-                        Surface(color = Accent.copy(alpha = 0.16f), shape = RoundedCornerShape(14.dp)) {
-                            Text(" ${games.size} بازی ", modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp), color = Color.White, fontWeight = FontWeight.Bold)
+                        if (!showSettingsPage) {
+                            IconButton(onClick = { showSettingsPage = true }) {
+                                Icon(Icons.Default.Settings, contentDescription = "تنظیمات", tint = Color(0xFFB9A8FF), modifier = Modifier.size(27.dp))
+                            }
+                        }
+                        if (selected != null && !showSettingsPage) {
+                            Surface(color = Accent.copy(alpha = 0.16f), shape = RoundedCornerShape(14.dp)) {
+                                Text(" ${games.count { it.system == selected }} بازی ", modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp), color = Color.White, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF121C31)),
-                    shape = RoundedCornerShape(20.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Accent.copy(alpha = 0.22f)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.weight(1f)) {
-                                Text("کتابخانه بازی‌ها", style = MaterialTheme.typography.titleMedium, color = Color.White, fontWeight = FontWeight.Bold)
-                                Text(folder, color = Color.LightGray, style = MaterialTheme.typography.bodySmall, maxLines = 1)
-                            }
-                            Icon(Icons.Default.Gamepad, null, tint = Accent, modifier = Modifier.size(30.dp))
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(
-                                onClick = onPick,
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(13.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.White)
-                            ) {
-                                Icon(Icons.Default.FolderOpen, null)
-                                Spacer(Modifier.width(6.dp))
-                                Text("انتخاب پوشه")
-                            }
-                            OutlinedButton(
-                                onClick = onRescan,
-                                modifier = Modifier.weight(1f),
-                                enabled = !scanning,
-                                shape = RoundedCornerShape(13.dp),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Accent.copy(alpha = 0.65f)),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFD8D0FF))
-                            ) {
-                                Icon(Icons.Default.Search, null)
-                                Spacer(Modifier.width(6.dp))
-                                Text("اسکن مجدد")
-                            }
-                        }
-                        OutlinedButton(onClick = { showLibraryTools = !showLibraryTools }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(13.dp)) {
-                            Text(if (showLibraryTools) "بستن ابزارهای کتابخانه ▲" else "ابزارهای بیشتر کتابخانه ▼")
-                        }
-                        if (showLibraryTools) {
-                            OutlinedButton(onClick = onShareCatalog, modifier = Modifier.fillMaxWidth(), enabled = games.isNotEmpty()) {
-                                Icon(Icons.Default.Share, null)
-                                Spacer(Modifier.width(8.dp))
-                                Text("اشتراک‌گذاری فهرست بازی‌ها")
-                            }
-                            OutlinedButton(onClick = onExportCatalog, modifier = Modifier.fillMaxWidth(), enabled = games.isNotEmpty()) {
-                                Icon(Icons.Default.FileDownload, null)
-                                Spacer(Modifier.width(8.dp))
-                                Text("ذخیره فهرست به‌صورت CSV")
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = onExportBackup, modifier = Modifier.weight(1f), enabled = games.isNotEmpty()) {
-                                    Icon(Icons.Default.FileDownload, null)
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("پشتیبان JSON")
+                if (showSettingsPage) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Text("مدیریت کتابخانه", color = Color(0xFFC9BCFF), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF121C31)),
+                            shape = RoundedCornerShape(20.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Accent.copy(alpha = 0.32f))
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Icon(Icons.Default.FolderOpen, null, tint = Color(0xFFFFC857), modifier = Modifier.size(30.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text("پوشه بازی‌ها", color = Color.White, fontWeight = FontWeight.Bold)
+                                        Text(folder, color = Color(0xFFB9A8FF), style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                                    }
                                 }
-                                OutlinedButton(onClick = onImportBackup, modifier = Modifier.weight(1f)) {
+                                Button(
+                                    onClick = onPick,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.White)
+                                ) {
                                     Icon(Icons.Default.FolderOpen, null)
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("بازیابی پشتیبان")
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("انتخاب پوشه بازی‌ها")
+                                }
+                                OutlinedButton(
+                                    onClick = onRescan,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    enabled = !scanning,
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Accent.copy(alpha = 0.70f)),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFD8D0FF))
+                                ) {
+                                    Icon(Icons.Default.Search, null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(if (scanning) "در حال اسکن..." else "اسکن مجدد کتابخانه")
+                                }
+                                if (scanning) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Accent)
+                            }
+                        }
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF121C31)),
+                            shape = RoundedCornerShape(20.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Accent.copy(alpha = 0.24f))
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text("ظاهر کتابخانه", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilterChip(
+                                        selected = !listLayout,
+                                        onClick = { listLayout = false; uiPreferences.edit().putBoolean("list_layout", false).apply() },
+                                        label = { Text("نمایش شبکه‌ای") },
+                                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Accent.copy(alpha = 0.30f), selectedLabelColor = Color.White)
+                                    )
+                                    FilterChip(
+                                        selected = listLayout,
+                                        onClick = { listLayout = true; uiPreferences.edit().putBoolean("list_layout", true).apply() },
+                                        label = { Text("نمایش فهرستی") },
+                                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Accent.copy(alpha = 0.30f), selectedLabelColor = Color.White)
+                                    )
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text("کاورهای فشرده", color = Color(0xFFD8D0FF))
+                                    Switch(
+                                        checked = compactGrid,
+                                        onCheckedChange = { compactGrid = it; uiPreferences.edit().putBoolean("compact_cover_grid", it).apply() },
+                                        colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Accent)
+                                    )
                                 }
                             }
-                            Text("در ادغام، رکوردهای فعلی و تنظیمات شخصی آن‌ها حفظ می‌شوند و فقط بازی‌های جدید از پشتیبان اضافه می‌شوند. فایل‌های بازی و تصاویر کاور کپی نمی‌شوند؛ دسترسی پوشه‌ها ممکن است نیاز به انتخاب دوباره داشته باشد.",
-                                color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
-                            OutlinedButton(
-                                onClick = onLoadLibraryStats,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text("آمار حجم و تعداد بازی‌ها")
-                            }
-                            OutlinedButton(
-                                onClick = { confirmCleanupCovers = true },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text("پاکسازی کاورهای بلااستفاده")
+                        }
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF121C31)),
+                            shape = RoundedCornerShape(20.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Accent.copy(alpha = 0.24f))
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Text("ابزارهای کتابخانه", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                OutlinedButton(onClick = onShareCatalog, modifier = Modifier.fillMaxWidth(), enabled = games.isNotEmpty()) { Icon(Icons.Default.Share, null); Spacer(Modifier.width(8.dp)); Text("اشتراک‌گذاری فهرست بازی‌ها") }
+                                OutlinedButton(onClick = onExportCatalog, modifier = Modifier.fillMaxWidth(), enabled = games.isNotEmpty()) { Icon(Icons.Default.FileDownload, null); Spacer(Modifier.width(8.dp)); Text("خروجی CSV") }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(onClick = onExportBackup, modifier = Modifier.weight(1f), enabled = games.isNotEmpty()) { Text("پشتیبان JSON") }
+                                    OutlinedButton(onClick = onImportBackup, modifier = Modifier.weight(1f)) { Text("بازیابی پشتیبان") }
+                                }
+                                OutlinedButton(onClick = onLoadLibraryStats, modifier = Modifier.fillMaxWidth()) { Text("آمار کتابخانه") }
+                                OutlinedButton(onClick = { confirmCleanupCovers = true }, modifier = Modifier.fillMaxWidth()) { Text("پاکسازی کاورهای بلااستفاده") }
                             }
                         }
                     }
-                }
-                Spacer(Modifier.height(14.dp))
-                OutlinedTextField(
+                } else if (selected == null) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Box(
+                            modifier = Modifier.size(210.dp).background(Accent.copy(alpha = 0.12f), RoundedCornerShape(100.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier.size(166.dp).background(Color(0xFF101A35), RoundedCornerShape(84.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Default.Gamepad, contentDescription = null, tint = Color(0xFFBCA8FF), modifier = Modifier.size(104.dp))
+                            }
+                        }
+                        Spacer(Modifier.height(28.dp))
+                        Text("کنسول‌کده", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black, color = Color.White)
+                        Text("کتابخانه بازی‌های کنسولی شما", color = Color(0xFFB9A8FF), style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(24.dp))
+                        Text("برای شروع، از منوی کناری یک کنسول را انتخاب کنید.", color = Color(0xFFD4D9E8), style = MaterialTheme.typography.bodyMedium)
+                        Spacer(Modifier.height(16.dp))
+                        Button(
+                            onClick = { drawerScope.launch { drawerState.open() } },
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.White)
+                        ) {
+                            Icon(Icons.Default.Gamepad, null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("انتخاب کنسول")
+                        }
+                    }
+                } else {
+                    Spacer(Modifier.height(14.dp))
+                    OutlinedTextField(
                     value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
                     placeholder = { Text("جستجوی بازی‌ها", color = Color(0xFFB9A8FF)) },
                     leadingIcon = { Icon(Icons.Default.Search, null, tint = Accent) },
@@ -2664,6 +2726,7 @@ private fun ConsoleKadehScreen(
                     }
                 }
             }
+        }
         }
         }
         }
